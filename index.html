@@ -590,8 +590,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=1796472463"></script>
-<script src="bridge.js?v=1796472463"></script>
+<script src="firebase-config.js?v=1796472964"></script>
+<script src="bridge.js?v=1796472964"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -810,7 +810,7 @@ function positionSay(idx){
 function fadeIn(el){ el.classList.remove("fadein"); void el.offsetWidth; el.classList.add("fadein"); }
 
 // Når man ruller tilbake, uthves utvalget nær midten av skjermen
-let peekIdx=-1, peekRaf=0;
+let peekIdx=-1, peekRaf=0, tapPeekY=null;
 function schedulePeek(){ cancelAnimationFrame(peekRaf); peekRaf=requestAnimationFrame(updatePeek); }
 function stepRect(idx){
   const set=new Set(steps[idx]||[]); let top=1e9, bot=-1e9;
@@ -821,16 +821,25 @@ function updatePeek(){
   const r=$("reader");
   if (hlEl) return;
   if (!ark || finished || $("viewRead").classList.contains("hidden")) return;
-  // Nær toppen av siden flyttes lese-linjen opp mot første utvalg, så også det kan velges
-  let mid=innerHeight*0.45; const r0=stepRect(0);
-  if (r0){ const T0=r0.top+scrollY, S=mid-T0; if (S>0 && scrollY<S) mid = T0 + 4 + scrollY; }
+  // Et utvalg valgt med trykk står til man ruller tydelig
+  if (tapPeekY!==null){ if (Math.abs(scrollY-tapPeekY)<40) return; tapPeekY=null; }
+  // Hvor langt opp man har rullet (0 = helt nede ved det aktive utvalget, 1 = helt øverst) bestemmer hvilket
+  // utvalg som er valgt. Slik når man alle utvalg uansett skjermstørrelse.
+  const maxY=Math.max(0,(document.scrollingElement||document.documentElement).scrollHeight-innerHeight);
+  const r0=stepRect(0), rc=stepRect(cur);
+  if (!r0 || !rc || maxY<24 || cur===0){ setPeek(-1); return; }
+  const up = 1 - Math.min(1, Math.max(0, scrollY/maxY));
+  if (up < 0.04){ setPeek(-1); return; }
+  const top0=r0.top+scrollY, topC=rc.top+scrollY;
+  const target = topC - (topC-top0)*up;
   let best=-1, bestD=1e9;
-  for (let i=0;i<=cur && i<steps.length;i++){
-    const rc=stepRect(i); if (!rc) continue;
-    const d = mid<rc.top ? rc.top-mid : mid>rc.bot ? mid-rc.bot : 0;
-    if (d<bestD || (d===bestD && i===cur)){ bestD=d; best=i; }
+  for (let i=0;i<cur && i<steps.length;i++){
+    const ri=stepRect(i); if (!ri) continue;
+    const a=ri.top+scrollY, b=ri.bot+scrollY;
+    const d = target<a ? a-target : target>b ? target-b : 0;
+    if (d<bestD){ bestD=d; best=i; }
   }
-  setPeek((best>=0 && best<cur && bestD<140) ? best : -1);
+  setPeek(best);
 }
 function setPeek(want){
   const r=$("reader");
@@ -1023,7 +1032,7 @@ function celebrate(x){
   clearTimeout(partyEnd);
 }
 function go(d){
-  closePop(); stopRead();
+  closePop(); stopRead(); tapPeekY=null;
   if (finished){ if (d>0) restart(); else { finished=false; cur=steps.length-1; savePos(); applyArk(); } return; }
   if (d>0) runTick();
   if (d>0 && cur>=steps.length-1){
@@ -1254,6 +1263,10 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closePop(); close
 $("reader").addEventListener("click",e=>{
   if (swallow){ swallow=false; return; }
   { const rb=e.target.closest(".readbtn"); if (rb){ readStep(+rb.dataset.step); return; } }
+  // Trykk på et tidligere utvalg velger det (med opplesingsknapp). Neste trykk på et ord gir ordhjelp.
+  if (ark && !finished && !hlEl){ const i=readingStep(e.target);
+    if (i>=0 && i<cur && i!==peekIdx){ tapPeekY=scrollY; setPeek(i); return; }
+    if (i===cur && peekIdx>=0){ tapPeekY=scrollY; setPeek(-1); return; } }
   const s=e.target.closest(".w"); if (s) openPop(s.textContent, s);
 });
 function readStep(idx){ readRange(idx, idx); }
