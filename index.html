@@ -592,8 +592,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="supabase-config.js?v=1796490799"></script>
-<script src="bridge.js?v=1796490799"></script>
+<script src="supabase-config.js?v=1796491061"></script>
+<script src="bridge.js?v=1796491061"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -876,7 +876,9 @@ function fitTail(){
   const curTopAbs=rc2.top+window.scrollY;
   const want=curTopAbs + innerHeight*0.7;
   const have=document.documentElement.scrollHeight - oldTail;
-  const nt=Math.max(0, Math.round(want-have));
+  // Siden må aldri bli kortere enn det som allerede er rullet: da mister iPad bunnlinjen (den havner midt på skjermen)
+  const keep=Math.ceil(window.scrollY + innerHeight - have);
+  const nt=Math.max(0, Math.round(want-have), keep);
   if (nt!==oldTail) tail.style.height=nt+"px";
 }
 window.addEventListener("resize",()=>fitTail());
@@ -2390,7 +2392,7 @@ async function sbSync(manual){
 }
 $("sbSyncBtn").addEventListener("click",()=>sbSync(true));
 // Versjonsnummer nederst på hjem-skjermen, så man kan se om en oppdatering har kommet
-const APP_VERSION="05.12 18:13";
+const APP_VERSION="05.12 18:17";
 $("appVer").textContent="Versjon "+APP_VERSION;
 if (!window.LESEHJELP_SUPABASE) setTimeout(()=>sbSync(false), 6000);
 function requireParent(onOk, title){
