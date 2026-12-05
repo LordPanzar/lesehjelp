@@ -2,7 +2,7 @@
 <html lang="nb">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#13171e" media="(prefers-color-scheme: dark)">
 <title>Lesehjelp</title>
@@ -30,6 +30,8 @@
 :root[data-black] .reader.ark .seg.done:not(.peek),:root[data-black] .reader.ark.peeking .seg.cur{color:color-mix(in srgb,var(--ink) 50%,var(--bg))}
 :root[data-black] .reader.focus{color:color-mix(in srgb,var(--ink) 42%,var(--bg))}
 :root[data-theme=light]{color-scheme:light}
+/* Ingen dobbelttrykk-zoom (iPad) */
+html,body{touch-action:manipulation}
 /* I fullskjerm: ingen strikk-effekt når man ruller forbi toppen (Safari går ellers ut av fullskjerm) */
 html.isfs,html.isfs body{overscroll-behavior:none}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -432,7 +434,7 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
     <button class="hidden" id="libNew" type="button">Ny tekst</button>
   </section>
   <section id="viewRead" class="hidden">
-    <div class="readerwrap"><div class="reader" id="reader"></div><button class="stepsay hidden" id="stepSay" type="button" aria-label="Les utvalget høyt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button><button class="stepsay hidden" id="stepSayAll" type="button" aria-label="Les herfra til der du er"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l6 4-6 4z" fill="currentColor"/><path d="M13 7h7M13 12h7M4 18h16"/></svg></button></div>
+    <div id="headSpace" aria-hidden="true"></div><div class="readerwrap"><div class="reader" id="reader"></div><button class="stepsay hidden" id="stepSay" type="button" aria-label="Les utvalget høyt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button><button class="stepsay hidden" id="stepSayAll" type="button" aria-label="Les herfra til der du er"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l6 4-6 4z" fill="currentColor"/><path d="M13 7h7M13 12h7M4 18h16"/></svg></button></div>
     <div id="tail" aria-hidden="true"></div>
   </section>
 
@@ -590,8 +592,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=1796472964"></script>
-<script src="bridge.js?v=1796472964"></script>
+<script src="firebase-config.js?v=1796474672"></script>
+<script src="bridge.js?v=1796474672"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -623,7 +625,7 @@ const SAMPLE_WORDS = [
 
 const $ = id => document.getElementById(id);
 // Data som hører til hver profil får eget prefiks. Første profil ("main") bruker de gamle nøklene, så ingenting går tapt.
-const PER=new Set(["text","words","stars","fs","unit","pos","prog","lastView","lib","currentId","run","warmup","phon","rate","black","theme"]);
+const PER=new Set(["text","words","stars","fs","unit","pos","prog","lastView","lib","currentId","run","warmup","phon","rate","black","theme","posAt"]);
 let activePid = (()=>{ try{ return JSON.parse(localStorage.getItem("lesehjelp.activeProfile"))||"main"; }catch(e){ return "main"; } })();
 const skey=(k,pid=activePid)=>"lesehjelp."+(PER.has(k)&&pid!=="main" ? "p."+pid+"."+k : k);
 const store = {
@@ -756,19 +758,24 @@ function savePos(){ if (steps[cur]){ store.set("pos",{key:textKey(), u:steps[cur
 let posTimer=0;
 function syncPos(){
   if (!currentId || !steps[cur]) return;
-  prog.cur={id:currentId, u:steps[cur][0], done:!!finished, at:Date.now()};
+  const at=Date.now(); prog.cur={id:currentId, u:steps[cur][0], done:!!finished, at}; store.set("posAt", at);
   clearTimeout(posTimer); posTimer=setTimeout(()=>{ try{ saveProg(); }catch(e){} }, 2500);
 }
 function cleanCur(c){ return c && typeof c.id==="string" && c.id.length<80 ? {id:c.id, u:Math.max(0,+c.u||0), done:!!c.done, at:+c.at||0} : null; }
-// Ta i bruk posisjonen fra en annen enhet, men aldri midt i lesingen
+// Ta i bruk posisjonen fra en annen enhet når den er nyere enn det som er lest her.
+// Står barnet i leseskjermen, flyttes det dit det slapp på den andre enheten (men ikke midt i opplesing eller ordhjelp).
 function applyRemoteCur(){
   const c=prog && prog.cur; if (!c || !lib[c.id]) return;
-  if (!$("viewRead").classList.contains("hidden")) return;
+  if ((+c.at||0) <= (+store.get("posAt",0)||0)) return;
+  const reading = !$("viewRead").classList.contains("hidden");
+  if (reading && (hlEl || popOpen() || $("sheet").classList.contains("open"))) return;
   const e=lib[c.id], key=e.text.length+":"+e.text.slice(0,40), p=store.get("pos",null);
+  store.set("posAt", +c.at||0);
   if (c.id===currentId && p && p.key===key && p.u===c.u && !!p.done===c.done) return;
   text=e.text; words=e.words.slice(); map=lex(); currentId=c.id; store.set("currentId",c.id); saveAll();
   store.set("pos",{key, u:c.u, done:c.done});
   renderReader(); renderLib(); if (!$("viewHome").classList.contains("hidden")) renderHome();
+  if (reading){ applyArk(false); setTimeout(()=>{ try{ scrollToCur(); }catch(e){} },80); toast("Fortsetter der du slapp"); }
 }
 // Opplesingsknappen limes til første ord, så de alltid står på samme linje
 const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
@@ -810,7 +817,7 @@ function positionSay(idx){
 function fadeIn(el){ el.classList.remove("fadein"); void el.offsetWidth; el.classList.add("fadein"); }
 
 // Når man ruller tilbake, uthves utvalget nær midten av skjermen
-let peekIdx=-1, peekRaf=0, tapPeekY=null;
+let peekIdx=-1, peekRaf=0;
 function schedulePeek(){ cancelAnimationFrame(peekRaf); peekRaf=requestAnimationFrame(updatePeek); }
 function stepRect(idx){
   const set=new Set(steps[idx]||[]); let top=1e9, bot=-1e9;
@@ -821,25 +828,15 @@ function updatePeek(){
   const r=$("reader");
   if (hlEl) return;
   if (!ark || finished || $("viewRead").classList.contains("hidden")) return;
-  // Et utvalg valgt med trykk står til man ruller tydelig
-  if (tapPeekY!==null){ if (Math.abs(scrollY-tapPeekY)<40) return; tapPeekY=null; }
-  // Hvor langt opp man har rullet (0 = helt nede ved det aktive utvalget, 1 = helt øverst) bestemmer hvilket
-  // utvalg som er valgt. Slik når man alle utvalg uansett skjermstørrelse.
-  const maxY=Math.max(0,(document.scrollingElement||document.documentElement).scrollHeight-innerHeight);
-  const r0=stepRect(0), rc=stepRect(cur);
-  if (!r0 || !rc || maxY<24 || cur===0){ setPeek(-1); return; }
-  const up = 1 - Math.min(1, Math.max(0, scrollY/maxY));
-  if (up < 0.04){ setPeek(-1); return; }
-  const top0=r0.top+scrollY, topC=rc.top+scrollY;
-  const target = topC - (topC-top0)*up;
-  let best=-1, bestD=1e9;
-  for (let i=0;i<cur && i<steps.length;i++){
-    const ri=stepRect(i); if (!ri) continue;
-    const a=ri.top+scrollY, b=ri.bot+scrollY;
-    const d = target<a ? a-target : target>b ? target-b : 0;
-    if (d<bestD){ bestD=d; best=i; }
+  // Utvalget som passerer lese-linjen (45 % ned på skjermen) er det markerte. Luft over teksten (headSpace)
+  // sørger for at også det første utvalget kan rulles ned til linjen, uansett skjermstørrelse.
+  const mid=innerHeight*0.45; let best=-1, bestD=1e9;
+  for (let i=0;i<=cur && i<steps.length;i++){
+    const rc=stepRect(i); if (!rc) continue;
+    const d = mid<rc.top ? rc.top-mid : mid>rc.bot ? mid-rc.bot : 0;
+    if (d<bestD || (d===bestD && i===cur)){ bestD=d; best=i; }
   }
-  setPeek(best);
+  setPeek((best>=0 && best<cur && bestD<140) ? best : -1);
 }
 function setPeek(want){
   const r=$("reader");
@@ -863,10 +860,19 @@ window.addEventListener("resize", schedulePeek);
 function fitTail(){
   const tail=$("tail"); if (!tail) return;
   tail.style.height="0px";
-  if (!ark || finished || $("viewRead").classList.contains("hidden")) { tail.style.height=finished?"120px":"0px"; return; }
+  const hs=$("headSpace"), oldH=hs ? hs.offsetHeight : 0;
+  if (!ark || finished || $("viewRead").classList.contains("hidden")) { tail.style.height=finished?"120px":"0px"; if (hs && oldH){ hs.style.height="0px"; } return; }
   const el=$("reader").querySelector(".seg.cur"); if (!el) return;
   const rc=el.getClientRects()[0]; if (!rc) return;
-  const curTopAbs=rc.top+window.scrollY;
+  // Luft over teksten, så det første utvalget kan rulles ned til lese-linjen (bare når det finnes utvalg å bla tilbake til)
+  if (hs){
+    const first=$("reader").querySelector(".seg"), fr=first && first.getClientRects()[0];
+    const firstTop0 = fr ? fr.top+window.scrollY-oldH : 0;
+    const want = cur>0 ? Math.max(0, Math.round(innerHeight*0.45 - firstTop0 + 8)) : 0;
+    if (want!==oldH){ hs.style.height=want+"px"; try{ ownScrollUntil=Date.now()+400; }catch(e){} window.scrollTo(0, Math.max(0, window.scrollY + want - oldH)); }
+  }
+  const rc2=el.getClientRects()[0]||rc;
+  const curTopAbs=rc2.top+window.scrollY;
   const want=curTopAbs + innerHeight*0.7;
   const have=document.documentElement.scrollHeight;
   tail.style.height=Math.max(0, Math.round(want-have))+"px";
@@ -1032,7 +1038,7 @@ function celebrate(x){
   clearTimeout(partyEnd);
 }
 function go(d){
-  closePop(); stopRead(); tapPeekY=null;
+  closePop(); stopRead();
   if (finished){ if (d>0) restart(); else { finished=false; cur=steps.length-1; savePos(); applyArk(); } return; }
   if (d>0) runTick();
   if (d>0 && cur>=steps.length-1){
@@ -1263,10 +1269,6 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closePop(); close
 $("reader").addEventListener("click",e=>{
   if (swallow){ swallow=false; return; }
   { const rb=e.target.closest(".readbtn"); if (rb){ readStep(+rb.dataset.step); return; } }
-  // Trykk på et tidligere utvalg velger det (med opplesingsknapp). Neste trykk på et ord gir ordhjelp.
-  if (ark && !finished && !hlEl){ const i=readingStep(e.target);
-    if (i>=0 && i<cur && i!==peekIdx){ tapPeekY=scrollY; setPeek(i); return; }
-    if (i===cur && peekIdx>=0){ tapPeekY=scrollY; setPeek(-1); return; } }
   const s=e.target.closest(".w"); if (s) openPop(s.textContent, s);
 });
 function readStep(idx){ readRange(idx, idx); }
