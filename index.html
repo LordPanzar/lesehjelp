@@ -29,7 +29,9 @@
 :root[data-black] .reader,:root[data-black] .pop,:root[data-black] .stepsay{--ink:#8b8e93;--soft:#55585e;color:var(--ink)}
 :root[data-black] .reader.ark .seg.done:not(.peek),:root[data-black] .reader.ark.peeking .seg.cur{color:color-mix(in srgb,var(--ink) 50%,var(--bg))}
 :root[data-black] .reader.focus{color:color-mix(in srgb,var(--ink) 42%,var(--bg))}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+/* I fullskjerm: ingen strikk-effekt når man ruller forbi toppen (Safari går ellers ut av fullskjerm) */
+html.isfs,html.isfs body{overscroll-behavior:none}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
 :fullscreen,::backdrop{background:var(--bg)}
@@ -588,8 +590,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=1796471649"></script>
-<script src="bridge.js?v=1796471649"></script>
+<script src="firebase-config.js?v=1796471977"></script>
+<script src="bridge.js?v=1796471977"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -1649,9 +1651,11 @@ $("eSave").addEventListener("click",()=>{
 document.addEventListener("keydown",e=>{ if (e.key==="Escape" && !$("editStats").classList.contains("hidden")) closeStats(); });
 $("hNew").addEventListener("click",()=>show("viewNew"));
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+// Lagt på Hjem-skjermen er appen allerede i fullskjerm, så knappen trengs ikke der
+const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches));
+const fsOk = !standalone && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 $("fsBtn").classList.toggle("hidden", !fsOk);
-function fsLabel(){ const on=!!fsEl(); $("fsBtn").setAttribute("aria-label", on ? "Avslutt fullskjerm" : "Fullskjerm"); $("fsIcon").setAttribute("d", on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"); }
+function fsLabel(){ const on=!!fsEl(); document.documentElement.classList.toggle("isfs", on); $("fsBtn").setAttribute("aria-label", on ? "Avslutt fullskjerm" : "Fullskjerm"); $("fsIcon").setAttribute("d", on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"); }
 $("fsBtn").addEventListener("click", async ()=>{
   const d=document.documentElement;
   try{
