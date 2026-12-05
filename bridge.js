@@ -65,8 +65,19 @@
     el.textContent = msg;
   }
   window.__lhDiag = diag;
+  window.LESEHJELP_VERSION = "2026-12-05e";
+  // Vis skriptfeil på skjermen, så vi ser hva som stopper på eldre enheter
+  window.addEventListener("error", e => {
+    const where = e.filename ? e.filename.split("/").pop() + ":" + e.lineno + ":" + e.colno : "";
+    const show = () => diag("Feil (" + window.LESEHJELP_VERSION + "): " + (e.message || "ukjent") + " " + where);
+    if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  });
+  window.addEventListener("unhandledrejection", e => {
+    const m = e.reason && (e.reason.code || e.reason.message) || String(e.reason);
+    if (document.body) diag("Feil (" + window.LESEHJELP_VERSION + "): " + m);
+  });
   const state = window.__lhState = { stage: "start" };
-  if (/[?&]debug/.test(location.search)) setInterval(() => diag("Feilsøking: " + JSON.stringify(state)), 1500);
+  if (/[?&]debug/.test(location.search)) setInterval(() => diag("Feilsøking " + window.LESEHJELP_VERSION + ": " + JSON.stringify(state) + " · " + navigator.userAgent), 1500);
   // Etter tilkobling: sjekk at enheten faktisk når tekstene, og vis en tydelig melding hvis ikke.
   async function selfTest(fs, fam) {
     try {
