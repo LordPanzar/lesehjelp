@@ -401,6 +401,7 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
       <div class="hrow rate"><span>Lesehastighet <small class="sub" id="rateVal">1,0×</small></span><span class="ratebox"><small class="sub">Sakte</small><input id="rateSl" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="Lesehastighet for opplesing"><small class="sub">Rask</small><button class="hbtn2" id="rateTry" type="button">Prøv</button></span></div>
       <div class="hrow"><span>Tekststørrelse</span><span class="sizes"><button class="size" id="smaller" aria-label="Mindre tekst">A−</button><span id="fsVal" class="fsval">24</span><button class="size" id="bigger" aria-label="Større tekst">A+</button></span></div>
       <p class="fspreview" id="fsPreview" aria-label="Forhåndsvisning av tekststørrelsen"></p>
+      <div class="hrow exportrow"><span>Appen på barnas telefon</span><button class="hbtn2" id="exportBtn" type="button">Eksporter tekster</button></div>
     </div>
   </section>
   <section id="viewProfiles" class="hidden">
@@ -2252,6 +2253,30 @@ document.addEventListener("keydown",e=>{
 });
 $("pinCancel").addEventListener("click",closePin);
 $("pinForgot").addEventListener("click",()=>{ const st=pinState; closePin(); requireParent(()=>st.onOk(), "Forelder: skriv din PIN for å låse opp"); });
+// Eksport til barnas app (GitHub Pages + Firebase): alle profiler, tekster med ferdig analyse og fremdrift i én fil.
+async function exportAll(){
+  const dl = await window.claude?.use("downloads").catch(()=>null);
+  if (!dl){ toast("Nedlasting er ikke tilgjengelig her"); return; }
+  toast("Samler tekstene …");
+  const out={app:"lesehjelp", version:1, exported:Date.now(), profiles:{list:JSON.parse(JSON.stringify(profiles.list)), parentPin:profiles.parentPin||""}, libs:{}, progress:{}};
+  for (const p of profiles.list){
+    let texts=null, pr=null;
+    if (dbRef && uidRef){
+      try{ const sn=await dbRef.doc("data/users/"+uidRef+"/"+p.lib).collection("texts").get(); texts={}; sn.docs.forEach(d=>{ texts[d.id]=d.data(); }); }catch(e){ texts=null; }
+      try{ const sn=await dbRef.doc("data/users/"+uidRef+"/"+p.prog).get(); if (sn.exists) pr=sn.data(); }catch(e){}
+    }
+    texts = Object.assign({}, store.get("lib",{},p.id)||{}, texts||{}, p.id===activePid ? lib : {});
+    if (p.id===activePid) pr = (pr && (+pr.updated||0)>(+prog.updated||0)) ? pr : prog;
+    if (!pr) pr = store.get("prog", null, p.id);
+    out.libs[p.lib]=JSON.parse(JSON.stringify(texts));
+    if (pr) out.progress[p.prog]=JSON.parse(JSON.stringify(pr));
+  }
+  const n=Object.values(out.libs).reduce((a,t)=>a+Object.keys(t).length,0);
+  const d=new Date(), stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  try{ await dl.save({filename:"lesehjelp-eksport-"+stamp+".json", data:JSON.stringify(out)}); toast(n+" tekster er eksportert. Last opp filen på foreldresiden."); }
+  catch(e){ toast("Eksporten ble avbrutt"); }
+}
+$("exportBtn").addEventListener("click",()=>requireParent(exportAll,"Forelder-PIN for å eksportere"));
 function requireParent(onOk, title){
   if (!profiles.parentPin){
     askPin({title:"Lag en forelder-PIN", salt:"parent", create:true, onOk:h=>{ profiles.parentPin=h; saveProfiles(); toast("Forelder-PIN er lagret"); onOk(); }});

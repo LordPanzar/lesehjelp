@@ -5,7 +5,7 @@
   const cfg = window.LESEHJELP_FIREBASE;
   const css = document.createElement("style");
   css.textContent = `
-    #hNew,#libNew,#viewNew,#libEdit,#sampleBtn{display:none!important}
+    #hNew,#libNew,#viewNew,#libEdit,#sampleBtn,.exportrow{display:none!important}
     .hbtns{grid-template-columns:1fr!important}
     #pair{position:fixed;inset:0;z-index:100;background:#13171e;color:#eef1f6;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit}
     #pair .box{max-width:340px;width:100%;text-align:center}
