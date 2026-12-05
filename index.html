@@ -592,8 +592,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=1796474672"></script>
-<script src="bridge.js?v=1796474672"></script>
+<script src="firebase-config.js?v=1796476191"></script>
+<script src="bridge.js?v=1796476191"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -1689,7 +1689,9 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches));
 // På iPad avslutter Safari fullskjerm ved første rulling oppover, så der er knappen til mer forvirring enn hjelp
 const iPadSafari = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const fsOk = !standalone && !iPadSafari && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+// Gjelder bare barneappen på nettet; inne i Claude-appen vises knappen alltid når fullskjerm er mulig
+const webApp = !!window.LESEHJELP_FIREBASE;
+const fsOk = !(webApp && (standalone || iPadSafari)) && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 $("fsBtn").classList.toggle("hidden", !fsOk);
 function fsLabel(){ const on=!!fsEl(); document.documentElement.classList.toggle("isfs", on); $("fsBtn").setAttribute("aria-label", on ? "Avslutt fullskjerm" : "Fullskjerm"); $("fsIcon").setAttribute("d", on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"); }
 $("fsBtn").addEventListener("click", async ()=>{
