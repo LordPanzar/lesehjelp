@@ -136,7 +136,7 @@ h2{font-size:22px;margin:28px 0 10px}
 .reader.focus .readbtn{opacity:.25}
 .reader.ark.focus .seg.done{color:inherit}
 .reader.ark{padding-bottom:0}
-.arkbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
+.arkbar{position:fixed;left:0;right:0;bottom:0;z-index:6;transform:translateZ(0);will-change:transform;background:var(--bg);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
 .arkin{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:center}
 .abtn{display:inline-flex;align-items:center;min-height:48px;padding:0 14px;border-radius:22px;border:0;background:none;cursor:pointer;font-size:15px;color:var(--soft);white-space:nowrap}
 .abtn:disabled{opacity:.35;cursor:default}
@@ -590,8 +590,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="supabase-config.js?v=1796489286"></script>
-<script src="bridge.js?v=1796489286"></script>
+<script src="supabase-config.js?v=1796490596"></script>
+<script src="bridge.js?v=1796490596"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -857,7 +857,8 @@ window.addEventListener("resize", schedulePeek);
 // Lengst ned man kan rulle, står det aktive utvalget omtrent der det plasseres når man trykker «Neste».
 function fitTail(){
   const tail=$("tail"); if (!tail) return;
-  tail.style.height="0px";
+  // Ikke nullstill halen først: da krymper siden et øyeblikk, og iPad hopper med bunnlinjen
+  const oldTail=tail.offsetHeight;
   const hs=$("headSpace"), oldH=hs ? hs.offsetHeight : 0;
   if (!ark || finished || $("viewRead").classList.contains("hidden")) { tail.style.height=finished?"120px":"0px"; if (hs && oldH){ hs.style.height="0px"; } return; }
   const el=$("reader").querySelector(".seg.cur"); if (!el) return;
@@ -872,8 +873,9 @@ function fitTail(){
   const rc2=el.getClientRects()[0]||rc;
   const curTopAbs=rc2.top+window.scrollY;
   const want=curTopAbs + innerHeight*0.7;
-  const have=document.documentElement.scrollHeight;
-  tail.style.height=Math.max(0, Math.round(want-have))+"px";
+  const have=document.documentElement.scrollHeight - oldTail;
+  const nt=Math.max(0, Math.round(want-have));
+  if (nt!==oldTail) tail.style.height=nt+"px";
 }
 window.addEventListener("resize",()=>fitTail());
 function applyArk(scroll=true){
@@ -2331,7 +2333,7 @@ const sbLit = v => "$lh$"+JSON.stringify(v).replace(/\$/g,"\\u0024")+"$lh$::json
 const sbStr = v => "'"+String(v).replace(/'/g,"''")+"'";
 function sbHash(str){ let h=2166136261; for (let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+":"+str.length; }
 function sbStatus(t){ const el=$("sbState"); if (el) el.textContent=t; }
-async function sbSql(m, query){ const r=await m.callTool("Supabase","execute_sql",{project_id:SB_PROJECT, query}); return r && r.payload; }
+async function sbSql(m, query){ window.__sbLastStep=query.slice(0,24); const r=await m.callTool("Supabase","execute_sql",{project_id:SB_PROJECT, query}); return r && r.payload; }
 function scheduleSync(ms=4000){ clearTimeout(sbTimer); sbTimer=setTimeout(()=>{ sbSync(false); }, ms); }
 async function sbSync(manual){
   if (sbBusy){ sbAgain=true; return; }
@@ -2342,9 +2344,10 @@ async function sbSync(manual){
     if (!sbFam){
       const r=await sbSql(m, "select id from public.families order by created_at limit 1;");
       const txt=typeof r==="string" ? r : JSON.stringify(r);
-      const mm=txt.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+      // Svaret er pakket inn i en merkelapp med egen id; hent id-en fra selve raden
+      const mm=txt.match(/id\\?"\s*:\s*\\?"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/);
       if (!mm) throw {code:"no_family"};
-      sbFam=mm[0];
+      sbFam=mm[1];
     }
     const all=await collectAll();
     let prev={}; try{ prev=JSON.parse(localStorage.getItem("lesehjelp.sbHashes")||"{}")||{}; }catch(e){}
@@ -2377,8 +2380,10 @@ async function sbSync(manual){
     sbStatus("Synkronisert "+tm); if (manual || n) toast(n ? n+(n===1?" tekst":" tekster")+" sendt til appen" : "Alt er oppdatert");
   }catch(e){
     const c=(e&&e.code)||"ukjent";
-    sbStatus(c==="needs_reauth"||c==="server_not_connected" ? "Koble til Supabase i Claude" : c==="not_in_manifest"||c==="approval_required" ? "Trenger tillatelse – trykk Synk nå" : "Synk feilet ("+c+")");
-    if (manual) toast("Synk feilet: "+c);
+    sbStatus((window.__sbLastStep?"["+window.__sbLastStep+"] ":"")+(c==="needs_reauth"||c==="server_not_connected" ? "Koble til Supabase i Claude" : c==="not_in_manifest"||c==="approval_required" ? "Trenger tillatelse – trykk Synk nå" : "Synk feilet ("+c+")"));
+    let msg=""; try{ const r=e&&e.result; msg=(r&&r.content&&r.content[0]&&r.content[0].text) || (e&&e.message) || ""; }catch(x){}
+    try{ localStorage.setItem("lesehjelp.sbLastErr", JSON.stringify({c, msg:String(msg).slice(0,600), at:Date.now()})); }catch(x){}
+    if (manual) toast("Synk feilet: "+c+(msg?" – "+String(msg).replace(/\s+/g," ").slice(0,140):""));
   }finally{ sbBusy=false; if (sbAgain){ sbAgain=false; scheduleSync(1500); } }
 }
 $("sbSyncBtn").addEventListener("click",()=>sbSync(true));
