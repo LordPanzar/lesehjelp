@@ -5,7 +5,7 @@
   const cfg = window.LESEHJELP_FIREBASE;
   const css = document.createElement("style");
   css.textContent = `
-    #hNew,#libNew,#viewNew,#libEdit,#sampleBtn,.exportrow,.book.add{display:none!important}
+    #hNew,#libNew,#viewNew,#libEdit,#sampleBtn,.exportrow,.book.add,#profEdit{display:none!important}
     .slot:has(.book.add){display:none!important}
     #lhDiag{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99;background:#3a1f1f;color:#f7c1c1;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.4}
     .hbtns{grid-template-columns:1fr!important}
@@ -142,16 +142,6 @@
       return Promise.resolve(null);
     }
   };
-  // Diskret lenke til foreldresiden nederst på profilvalget (der barna sjelden er lenge)
-  function addParentLink() {
-    const v = document.getElementById("viewProfiles");
-    if (!v || document.getElementById("lhParent")) return;
-    const a = document.createElement("a");
-    a.id = "lhParent"; a.href = "foreldre.html"; a.textContent = "For foreldre";
-    a.style.cssText = "display:block;text-align:center;margin:28px auto 8px;color:#a7b0c0;opacity:.6;font-size:14px;text-decoration:none";
-    v.appendChild(a);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addParentLink); else addParentLink();
   Object.defineProperty(window, "claude", { value: api });
   start().catch(e => { console.error(e); try { diag("Appen fikk ikke startet lagringen (" + ((e && e.code) || (e && e.message) || "ukjent feil") + ")."); } catch (x) {} ready(null); });
 })();

@@ -37,6 +37,7 @@ ul.log{margin:6px 0 0;padding-left:18px;color:var(--soft);font-size:14px}
 </head>
 <body>
 <main>
+  <a href="./" style="color:var(--soft);text-decoration:none;font-size:15px;display:inline-block;min-height:40px;line-height:40px">‹ Tilbake til appen</a>
   <div class="row"><h1>Lesehjelp – foreldre</h1><span class="sp"></span><button class="small hidden" id="outBtn" type="button">Logg ut</button></div>
   <p class="soft" id="who">Laster…</p>
 
@@ -69,7 +70,7 @@ ul.log{margin:6px 0 0;padding-left:18px;color:var(--soft);font-size:14px}
         <p class="soft">Åpne appen på enheten og skriv inn koden. Den virker i 30 minutter og bare én gang.</p></div>
       <div class="status" id="pairStatus"></div>
     </div>
-    <p class="soft" style="margin-top:24px">Appen til barna: <a id="appLink" href="./" style="color:var(--acc)">åpne</a></p>
+    
   </section>
 </main>
 
@@ -88,8 +89,9 @@ function levelInfo(xp){ let lvl=1, need=100, rest=Math.max(0,xp|0); while (rest>
 const fmtDate = ms => ms ? new Date(ms).toLocaleDateString("nb-NO",{day:"numeric",month:"short"}) : "–";
 
 if (!window.LESEHJELP_FIREBASE){ $("who").textContent="Mangler oppsett (firebase-config.js)."; return; }
-firebase.initializeApp(window.LESEHJELP_FIREBASE);
-const auth=firebase.auth(), fs=firebase.firestore();
+// Eget app-navn: foreldrenes innlogging holdes adskilt fra enhetens anonyme innlogging i barneappen
+const app=firebase.initializeApp(window.LESEHJELP_FIREBASE,"parent");
+const auth=app.auth(), fs=app.firestore();
 try{ fs.settings({ignoreUndefinedProperties:true}); }catch(e){}
 let uid=null, fam=null, profiles=null, unsub=[];
 const base = () => "data/users/"+uid;

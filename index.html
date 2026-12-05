@@ -358,6 +358,7 @@ h2{font-size:22px;margin:28px 0 10px}
 .book.add b{display:block;font-size:30px;line-height:1;color:var(--btn)}
 .book.editing{outline:3px solid var(--btn);outline-offset:3px}
 .shelf .ledit{grid-column:1/-1;margin:0}
+.parentcard{opacity:.7}.lockav{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--soft);display:grid;place-items:center}.lockav svg{width:40%;height:40%}
 .pclose{position:absolute;top:-12px;right:-12px;width:28px;height:28px;border-radius:50%;border:0;background:color-mix(in srgb,var(--ink) 6%,var(--pop));color:var(--soft);display:grid;place-items:center;padding:0;cursor:pointer;z-index:2}
 .pclose::before{content:"";position:absolute;inset:-8px}
 .pclose svg{width:14px;height:14px}
@@ -2095,6 +2096,14 @@ function renderProfiles(){
     b.append(av,nm);
     if (profEditing){ const sm=document.createElement("small"); sm.textContent=p.pin?"Trykk for å endre":"Mangler PIN"; if (!p.pin) sm.className="warn"; b.appendChild(sm); }
     b.addEventListener("click",()=>onPickProfile(p));
+    box.appendChild(b);
+  }
+  // I barneappen (utenfor Claude): eget valg for foreldre, bak forelder-PIN
+  if (window.LESEHJELP_FIREBASE && !profEditing){
+    const b=document.createElement("button"); b.className="pcard parentcard"; b.type="button";
+    const av=document.createElement("span"); av.className="av big lockav"; av.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+    const nm=document.createElement("b"); nm.textContent="Foreldre";
+    b.append(av,nm); b.addEventListener("click",()=>requireParent(()=>{ location.href="foreldre.html"; },"Forelder-PIN"));
     box.appendChild(b);
   }
   $("pAdd").classList.toggle("hidden", !profEditing || !$("pform").classList.contains("hidden"));
