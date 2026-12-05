@@ -395,7 +395,7 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
         <div class="seg2" role="radiogroup" aria-label="Vis om gangen">
           <button role="radio" id="stepS" aria-checked="true">Én setning</button><button role="radio" id="stepP" aria-checked="false">Ett avsnitt</button>
         </div></div>
-      <div class="hrow"><span>Svart bakgrunn</span><div class="seg2" role="radiogroup" aria-label="Svart bakgrunn"><button role="radio" id="blackOn" aria-checked="false">På</button><button role="radio" id="blackOff" aria-checked="true">Av</button></div></div>
+      <div class="hrow"><span>Bakgrunn</span><div class="seg2" role="radiogroup" aria-label="Bakgrunn"><button role="radio" id="thDark" aria-checked="true">Mørk</button><button role="radio" id="thBlack" aria-checked="false">Svart</button><button role="radio" id="thLight" aria-checked="false">Lys</button></div></div>
       <div class="hrow"><span>Oppvarming før teksten</span><div class="seg2" role="radiogroup" aria-label="Oppvarming"><button role="radio" id="warmOn" aria-checked="true">På</button><button role="radio" id="warmOff" aria-checked="false">Av</button></div></div>
       <div class="hrow"><span>Lyd for lyd <small class="sub">for nybegynnere</small></span><div class="seg2" role="radiogroup" aria-label="Lyd for lyd"><button role="radio" id="phonOn" aria-checked="false">På</button><button role="radio" id="phonOff" aria-checked="true">Av</button></div></div>
       <div class="hrow rate"><span>Lesehastighet <small class="sub" id="rateVal">1,0×</small></span><span class="ratebox"><small class="sub">Sakte</small><input id="rateSl" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="Lesehastighet for opplesing"><small class="sub">Rask</small><button class="hbtn2" id="rateTry" type="button">Prøv</button></span></div>
@@ -590,8 +590,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=1796471977"></script>
-<script src="bridge.js?v=1796471977"></script>
+<script src="firebase-config.js?v=1796472097"></script>
+<script src="bridge.js?v=1796472097"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -623,7 +623,7 @@ const SAMPLE_WORDS = [
 
 const $ = id => document.getElementById(id);
 // Data som hører til hver profil får eget prefiks. Første profil ("main") bruker de gamle nøklene, så ingenting går tapt.
-const PER=new Set(["text","words","stars","fs","unit","pos","prog","lastView","lib","currentId","run","warmup","phon","rate","black"]);
+const PER=new Set(["text","words","stars","fs","unit","pos","prog","lastView","lib","currentId","run","warmup","phon","rate","black","theme"]);
 let activePid = (()=>{ try{ return JSON.parse(localStorage.getItem("lesehjelp.activeProfile"))||"main"; }catch(e){ return "main"; } })();
 const skey=(k,pid=activePid)=>"lesehjelp."+(PER.has(k)&&pid!=="main" ? "p."+pid+"."+k : k);
 const store = {
@@ -896,7 +896,7 @@ function renderHome(){
   $("hTexts").textContent=prog.texts|0; const due=trainDue().length; $("hStars").textContent=due; $("hTrainSub").textContent = due===1?"ord i dag":"ord i dag";
   $("rateSl").value=rateMul(); $("rateVal").textContent=fmtRate(rateMul());
   $("warmOn").setAttribute("aria-checked",String(warmOn())); $("warmOff").setAttribute("aria-checked",String(!warmOn()));
-  applyBlack(); $("blackOn").setAttribute("aria-checked",String(blackOn())); $("blackOff").setAttribute("aria-checked",String(!blackOn()));
+  applyBlack(); { const t=themeNow(); $("thDark").setAttribute("aria-checked",String(t==="dark")); $("thBlack").setAttribute("aria-checked",String(t==="black")); $("thLight").setAttribute("aria-checked",String(t==="light")); }
   $("phonOn").setAttribute("aria-checked",String(phonMode())); $("phonOff").setAttribute("aria-checked",String(!phonMode()));
   const firstSent=(text.replace(/([.!?…])\s+/u,"$1\u0000").split("\u0000")[0]||"").trim(); const words_=firstSent.split(/\s+/);
   $("fsPreview").textContent = words_.length>12 ? words_.slice(0,12).join(" ")+" …" : firstSent;
@@ -1605,8 +1605,9 @@ $("rateTry").addEventListener("click",()=>say("Elias og storebroren hans skulle 
 $("warmOff").addEventListener("click",()=>{ store.set("warmup",false); renderHome(); });
 $("phonOn").addEventListener("click",()=>{ store.set("phon",true); renderHome(); });
 $("phonOff").addEventListener("click",()=>{ store.set("phon",false); renderHome(); });
-$("blackOn").addEventListener("click",()=>{ store.set("black",true); renderHome(); });
-$("blackOff").addEventListener("click",()=>{ store.set("black",false); renderHome(); });
+$("thDark").addEventListener("click",()=>{ store.set("theme","dark"); renderHome(); });
+$("thBlack").addEventListener("click",()=>{ store.set("theme","black"); renderHome(); });
+$("thLight").addEventListener("click",()=>{ store.set("theme","light"); renderHome(); });
 $("libNew").addEventListener("click",()=>show("viewNew"));
 const readingVisible = () => !$("viewRead").classList.contains("hidden");
 $("smaller").addEventListener("click",()=>{ setFs(fs-2); fitTail(); if (readingVisible()) scrollToCur(); });
@@ -1870,14 +1871,15 @@ function subscribeProfile(){
 const AFFIX_PRE=new Set(["for","be","u","opp","ut","inn","av","over","under","mis","sam","gjen","til","fra","an","ur"]);
 const AFFIX_SUF=new Set(["lig","ene","het","ning","ende","en","et","er","ere","est","ste","ig","isk","else","heten","lige","inger","ing","dom","skap","bar","som","aktig"]);
 function isAffix(c,i,n){ if (n<2) return false; const l=c.toLowerCase(); return (i===0 && AFFIX_PRE.has(l)) || (i===n-1 && AFFIX_SUF.has(l)); }
-function blackOn(){ try{ return store.get("black", false) === true; }catch(e){ return false; } }
+// Bakgrunn: mørk (standard), svart eller lys. Gammel innstilling «svart bakgrunn» tas med.
+function themeNow(){ try{ const t=store.get("theme", null); if (t==="dark"||t==="black"||t==="light") return t; return store.get("black", false)===true ? "black" : "dark"; }catch(e){ return "dark"; } }
+function blackOn(){ return themeNow()==="black"; }
 function applyBlack(){
-  const on=blackOn(), root=document.documentElement;
-  if (on) root.setAttribute("data-black",""); else root.removeAttribute("data-black");
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
-    if (!m.dataset.orig) m.dataset.orig=m.content;
-    m.content = on ? "#000000" : m.dataset.orig;
-  });
+  const t=themeNow(), root=document.documentElement;
+  if (t==="black") root.setAttribute("data-black",""); else root.removeAttribute("data-black");
+  root.setAttribute("data-theme", t==="light" ? "light" : "dark");
+  const c = t==="black" ? "#000000" : t==="light" ? "#ffffff" : "#13171e";
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{ m.removeAttribute("media"); m.content=c; });
 }
 try{ applyBlack(); }catch(e){}
 const warmOn = () => store.get("warmup", true) !== false;
