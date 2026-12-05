@@ -1,0 +1,48 @@
+rules_version = '2';
+// Lesehjelp: hvem kan se og endre hva.
+// - En familie eies av forelderen (familie-id = forelderens bruker-id, innlogget med Google).
+// - Enheter (barnas telefon/iPad) logger inn anonymt og blir med i familien med en engangskode.
+// - Bare forelderen og familiens enheter kan lese og skrive familiens tekster og fremdrift.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function famDoc(fid) { return get(/databases/$(database)/documents/families/$(fid)); }
+    function isParent(fid) { return signedIn() && request.auth.uid == fid && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    function isDevice(fid) {
+      let f = famDoc(fid);
+      return signedIn() && f != null && f.data.devices.keys().hasAny([request.auth.uid]);
+    }
+    function validPair(fid, code, kids) {
+      let p = get(/databases/$(database)/documents/pair/$(code));
+      return p != null && p.data.fid == fid && p.data.expires > request.time && p.data.kids == kids;
+    }
+
+    match /families/{fid} {
+      allow create: if isParent(fid) && request.resource.data.devices is map;
+      allow read: if isParent(fid) || (signedIn() && resource.data.devices.keys().hasAny([request.auth.uid]));
+      allow delete: if isParent(fid);
+      // Forelderen kan endre alt. En enhet kan bare legge seg selv til, med en gyldig kode.
+      allow update: if isParent(fid) || (
+        signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['devices'])
+        && request.resource.data.devices.diff(resource.data.devices).affectedKeys().hasOnly([request.auth.uid])
+        && validPair(fid, request.resource.data.devices[request.auth.uid].code, request.resource.data.devices[request.auth.uid].kids)
+      );
+    }
+
+    // Engangskoder. Bare den som kjenner koden kan slå den opp (ingen listing).
+    match /pair/{code} {
+      allow get: if signedIn();
+      allow create: if isParent(request.resource.data.fid) && code.size() == 6;
+      allow delete: if isParent(resource.data.fid);
+    }
+
+    // Tekster, profiler og fremdrift for familien.
+    match /data/users/{fid}/{rest=**} {
+      allow read, write: if isParent(fid) || isDevice(fid);
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

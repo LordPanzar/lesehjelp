@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#13171e">
+<meta name="robots" content="noindex">
+<title>Lesehjelp – foreldre</title>
+<link rel="icon" href="icon.svg">
+<style>
+:root{color-scheme:dark;--bg:#13171e;--card:#1b212b;--line:#2a313d;--ink:#eef1f6;--soft:#a7b0c0;--acc:#8fa6ff;--ok:#97C459;--bad:#f09595}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+main{max-width:560px;margin:0 auto}
+h1{font-size:22px;font-weight:600;margin:8px 0 4px}
+h2{font-size:17px;font-weight:600;margin:28px 0 10px}
+p{margin:0 0 10px}
+.soft{color:var(--soft);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+button,.btn{font:inherit;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);color:#0b1020;font-weight:600}
+button.small{min-height:34px;padding:0 12px;font-size:14px;color:var(--soft)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.kid{display:flex;gap:12px;align-items:center}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:600;color:#0b1020;flex:none;background-size:cover;background-position:center}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px}.bar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.code{font-size:40px;letter-spacing:.2em;font-weight:700;text-align:center;margin:8px 0}
+label.chk{display:flex;gap:8px;align-items:center;min-height:40px}
+input[type=text]{font:inherit;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--soft);cursor:pointer;display:block}
+.status{min-height:1.5em;font-size:14px;color:var(--soft);margin-top:8px}.status.err{color:var(--bad)}.status.ok{color:var(--ok)}
+.hidden{display:none!important}
+ul.log{margin:6px 0 0;padding-left:18px;color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <div class="row"><h1>Lesehjelp – foreldre</h1><span class="sp"></span><button class="small hidden" id="outBtn" type="button">Logg ut</button></div>
+  <p class="soft" id="who">Laster…</p>
+
+  <section id="signin" class="hidden">
+    <div class="card"><p>Logg inn med Google-kontoen din for å styre tekstene og enhetene til barna.</p>
+      <button class="pri" id="inBtn" type="button">Logg inn med Google</button>
+      <div class="status" id="inStatus"></div></div>
+  </section>
+
+  <section id="app" class="hidden">
+    <h2>Barna</h2>
+    <div id="kids"><p class="soft">Ingen profiler ennå. Last opp en eksportfil fra Lesehjelp i Claude.</p></div>
+
+    <h2>Tekster fra Claude</h2>
+    <div class="card">
+      <label class="drop" for="file">Velg eksportfil (.json) fra Lesehjelp i Claude</label>
+      <input type="file" id="file" accept=".json,application/json" class="hidden">
+      <label class="chk"><input type="checkbox" id="overProg"> Erstatt også fremdrift (XP og nivå) med den fra Claude</label>
+      <div class="status" id="impStatus"></div>
+    </div>
+
+    <h2>Enheter</h2>
+    <div id="devs"></div>
+    <div class="card">
+      <p>Koble til en ny telefon eller iPad</p>
+      <div id="pairKids"></div>
+      <input type="text" id="pairLabel" placeholder="Navn på enheten, f.eks. Knuts telefon" maxlength="40">
+      <div class="row" style="margin-top:10px"><button class="pri" id="pairBtn" type="button">Lag kode</button></div>
+      <div id="pairOut" class="hidden"><div class="code" id="pairCode"></div>
+        <p class="soft">Åpne appen på enheten og skriv inn koden. Den virker i 30 minutter og bare én gang.</p></div>
+      <div class="status" id="pairStatus"></div>
+    </div>
+    <p class="soft" style="margin-top:24px">Appen til barna: <a id="appLink" href="./" style="color:var(--acc)">åpne</a></p>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const LEVEL_NAMES=["Lesespire","Ordjeger","Bokstavdetektiv","Setningsmester","Bokorm","Leseridder","Ordtrollmann","Lesehelt","Bokmester","Leselegende"];
+function levelInfo(xp){ let lvl=1, need=100, rest=Math.max(0,xp|0); while (rest>=need){ rest-=need; lvl++; need=100+50*(lvl-1); }
+  return {lvl, into:rest, need, name: LEVEL_NAMES[Math.min(lvl,LEVEL_NAMES.length)-1]}; }
+const fmtDate = ms => ms ? new Date(ms).toLocaleDateString("nb-NO",{day:"numeric",month:"short"}) : "–";
+
+if (!window.LESEHJELP_FIREBASE){ $("who").textContent="Mangler oppsett (firebase-config.js)."; return; }
+firebase.initializeApp(window.LESEHJELP_FIREBASE);
+const auth=firebase.auth(), fs=firebase.firestore();
+try{ fs.settings({ignoreUndefinedProperties:true}); }catch(e){}
+let uid=null, fam=null, profiles=null, unsub=[];
+const base = () => "data/users/"+uid;
+
+$("inBtn").onclick = async () => {
+  const p=new firebase.auth.GoogleAuthProvider();
+  try{ await auth.signInWithPopup(p); }
+  catch(e){ if (e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment") await auth.signInWithRedirect(p);
+    else $("inStatus").textContent="Innloggingen ble avbrutt."; }
+};
+$("outBtn").onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(async u => {
+  unsub.forEach(f=>f()); unsub=[];
+  const google = u && u.providerData.some(p=>p.providerId==="google.com");
+  $("signin").classList.toggle("hidden", !!google); $("app").classList.toggle("hidden", !google); $("outBtn").classList.toggle("hidden", !google);
+  if (!google){ $("who").textContent="Ikke logget inn."; return; }
+  uid=u.uid; $("who").textContent="Logget inn som "+(u.email||u.displayName||"forelder");
+  const fref=fs.doc("families/"+uid);
+  try{ const f=await fref.get(); if (!f.exists) await fref.set({devices:{}, created:firebase.firestore.FieldValue.serverTimestamp()}); }
+  catch(e){ $("who").textContent="Fikk ikke kontakt med databasen."; return; }
+  unsub.push(fref.onSnapshot(s=>{ fam=s.data()||{devices:{}}; renderDevs(); }));
+  unsub.push(fs.doc(base()+"/profiles").onSnapshot(s=>{ profiles=s.exists?s.data():null; renderKids(); renderPairKids(); }));
+});
+
+async function renderKids(){
+  const box=$("kids"); const list=(profiles&&profiles.list)||[];
+  if (!list.length){ box.innerHTML='<p class="soft">Ingen profiler ennå. Last opp en eksportfil fra Lesehjelp i Claude.</p>'; return; }
+  box.innerHTML="";
+  for (const p of list){
+    const c=document.createElement("div"); c.className="card";
+    const av = PHOTO_RE.test(p.photo||"") ? `style="background-image:url('${p.photo}')"` : `style="background:${/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#97C459"}"`;
+    c.innerHTML=`<div class="kid"><div class="av" ${av}>${PHOTO_RE.test(p.photo||"")?"":esc((p.name||"?")[0])}</div><div style="flex:1"><b>${esc(p.name)}</b><div class="soft" data-k="lvl">Henter…</div><div class="bar"><i data-k="bar" style="width:0"></i></div></div></div><ul class="log" data-k="log"></ul>`;
+    box.appendChild(c);
+    try{
+      const [pr, tx] = await Promise.all([fs.doc(base()+"/"+p.prog).get(), fs.doc(base()+"/"+p.lib).collection("texts").get()]);
+      const d=pr.exists?pr.data():{xp:0,texts:0,log:[]}; const L=levelInfo(d.xp||0);
+      const last=(d.log||[]).slice(-1)[0];
+      c.querySelector('[data-k=lvl]').textContent=`Nivå ${L.lvl} · ${L.name} · ${d.xp||0} XP · ${d.texts||0} tekster lest · ${tx.size} i bokhylla`;
+      c.querySelector('[data-k=bar]').style.width=Math.round(100*L.into/L.need)+"%";
+      c.querySelector('[data-k=log]').innerHTML=(d.log||[]).slice(-3).reverse().map(x=>`<li>${esc(x.title)} – ${fmtDate(x.at||x.date)}</li>`).join("");
+    }catch(e){ c.querySelector('[data-k=lvl]').textContent="Fikk ikke hentet fremdrift."; }
+  }
+}
+
+function renderPairKids(){
+  const list=(profiles&&profiles.list)||[]; const box=$("pairKids");
+  box.innerHTML = list.length ? list.map(p=>`<label class="chk"><input type="checkbox" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join("") : '<p class="soft">Last opp tekster og profiler først.</p>';
+  $("pairBtn").disabled=!list.length;
+}
+
+function renderDevs(){
+  const devs=(fam&&fam.devices)||{}; const names=Object.fromEntries(((profiles&&profiles.list)||[]).map(p=>[p.id,p.name]));
+  const ids=Object.keys(devs);
+  $("devs").innerHTML = ids.length ? "" : '<p class="soft">Ingen enheter er koblet til ennå.</p>';
+  for (const id of ids){
+    const d=devs[id]; const c=document.createElement("div"); c.className="card row";
+    c.innerHTML=`<div style="flex:1"><b>${esc(d.name||"Enhet")}</b><div class="soft">${(d.kids||[]).map(k=>esc(names[k]||k)).join(", ")||"Ingen barn"}</div></div>`;
+    const b=document.createElement("button"); b.className="small"; b.type="button"; b.textContent="Fjern";
+    let armed=false;
+    b.onclick=async()=>{ if(!armed){ armed=true; b.textContent="Trykk igjen for å fjerne"; setTimeout(()=>{armed=false;b.textContent="Fjern";},4000); return; }
+      await fs.doc("families/"+uid).update({["devices."+id]:firebase.firestore.FieldValue.delete()}); };
+    c.appendChild(b); $("devs").appendChild(c);
+  }
+}
+
+$("pairBtn").onclick = async () => {
+  const kids=[...$("pairKids").querySelectorAll("input:checked")].map(i=>i.value);
+  const st=$("pairStatus"); st.className="status";
+  if (!kids.length){ st.className="status err"; st.textContent="Velg minst ett barn."; return; }
+  const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const r=crypto.getRandomValues(new Uint32Array(6));
+  const code=[...r].map(x=>A[x%A.length]).join("");
+  try{
+    await fs.doc("pair/"+code).set({fid:uid, kids, label:$("pairLabel").value.trim().slice(0,40), expires:firebase.firestore.Timestamp.fromMillis(Date.now()+30*60*1000)});
+    $("pairCode").textContent=code; $("pairOut").classList.remove("hidden"); st.textContent="";
+  }catch(e){ st.className="status err"; st.textContent="Klarte ikke å lage kode."; }
+};
+
+$("file").onchange = async e => {
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  const st=$("impStatus"); st.className="status"; st.textContent="Leser filen…";
+  try{
+    const data=JSON.parse(await f.text());
+    if (!data || data.app!=="lesehjelp" || !data.profiles || !Array.isArray(data.profiles.list)) throw new Error("Dette er ikke en eksportfil fra Lesehjelp.");
+    const list=data.profiles.list.filter(p=>p&&typeof p.id==="string"&&/^[a-z0-9_-]{1,40}$/i.test(p.lib)&&/^[a-z0-9_-]{1,40}$/i.test(p.prog));
+    if (!list.length) throw new Error("Fant ingen profiler i filen.");
+    st.textContent="Lagrer profiler…";
+    await fs.doc(base()+"/profiles").set({list, parentPin:data.profiles.parentPin||"", updated:Date.now()});
+    let n=0;
+    for (const p of list){
+      const texts=(data.libs&&data.libs[p.lib])||{};
+      const coll=fs.doc(base()+"/"+p.lib).collection("texts");
+      const ids=Object.keys(texts);
+      for (let i=0;i<ids.length;i+=400){
+        const b=fs.batch(); for (const id of ids.slice(i,i+400)) if (/^[A-Za-z0-9_-]{1,60}$/.test(id)) { b.set(coll.doc(id), texts[id]); n++; }
+        await b.commit();
+      }
+      const pg=data.progress&&data.progress[p.prog];
+      if (pg){ const ref=fs.doc(base()+"/"+p.prog); const cur=await ref.get();
+        if (!cur.exists || $("overProg").checked) await ref.set({...pg, updated:Date.now()}); }
+      st.textContent=`Lagrer tekster… (${n})`;
+    }
+    st.className="status ok"; st.textContent=`Ferdig: ${list.length} profiler og ${n} tekster er lastet opp.`;
+    renderKids();
+  }catch(err){ st.className="status err"; st.textContent=err.message||"Noe gikk galt."; }
+};
+})();
+</script>
+</body>
+</html>

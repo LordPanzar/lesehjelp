@@ -1,0 +1,2298 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#13171e" media="(prefers-color-scheme: dark)">
+<title>Lesehjelp</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Lesehjelp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rolig, oppmuntrende, for en 10-åring som skal kjenne mestring
+   IDEA: en lesebok der man streker opp ordbiter med markeringstusj
+   PICTURE: teksten selv, stor og luftig; ordkortet nederst er verktøyet
+   COLOUR and TYPE: hvitt ark, mørk blekk, gul og grønn tusj, blå knapper; Lexend
+   LAYOUT: smal lesespalte, verktøylinje øverst, ordkort som glir opp nederst */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#13171e);--ink:light-dark(#1b2230,#eef1f6);--soft:light-dark(#5b6475,#a7b0c0);
+--line:light-dark(#e4e7ee,#2a313d);--card:light-dark(#ffffff,#1b212b);
+--hlA:light-dark(#ffe98a,#5a4a10);--hlB:light-dark(#c9ecd0,#1f4a2c);
+--btn:light-dark(#2546c8,#8fa6ff);--btnInk:light-dark(#ffffff,#0f1420);
+--trap:light-dark(#d9480f,#ff9b6b);--pop:light-dark(#ffffff,#262e3b);--fs:24px}
+:root[data-black]{color-scheme:dark;--bg:#000;--card:#0c0f14;--line:#1f242c;--pop:#1a1f28;--hlA:#2a2307;--hlB:#0f2415}
+:root[data-black] .chunk.aff:not(.hide):nth-child(n){background:#12223a}
+:root[data-black] .reader,:root[data-black] .pop,:root[data-black] .stepsay{--ink:#8b8e93;--soft:#55585e;color:var(--ink)}
+:root[data-black] .reader.ark .seg.done:not(.peek),:root[data-black] .reader.ark.peeking .seg.cur{color:color-mix(in srgb,var(--ink) 50%,var(--bg))}
+:root[data-black] .reader.focus{color:color-mix(in srgb,var(--ink) 42%,var(--bg))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+:fullscreen,::backdrop{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip}
+button,textarea,input{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,14px);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:20px;margin:0 auto 0 0;font-weight:700}
+.tab{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:none;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.size{min-width:44px;min-height:44px;border-radius:22px;border:1px solid var(--line);background:none;cursor:pointer;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:calc(68px + env(safe-area-inset-top)) max(4vw,16px) 260px}
+.reader{font-size:var(--fs);line-height:2;letter-spacing:.01em}
+.readerwrap{position:relative}
+.stepsay{position:absolute;left:0;top:0;width:34px;height:26px;margin:0;padding:0;border:0;background:none;color:var(--soft);display:grid;place-items:center;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent;opacity:.85}
+.stepsay.fadein{animation:sayfade .35s ease-out}
+@keyframes sayfade{from{opacity:0}to{opacity:.85}}
+@media(prefers-reduced-motion:reduce){.stepsay.fadein{animation:none}}
+.stepsay svg{width:17px;height:17px}
+.stepsay:focus-visible{outline:3px solid var(--btn);border-radius:8px;opacity:1}
+@media(hover:hover){.stepsay:hover{opacity:1;color:var(--ink)}}
+.reader.focus ~ .stepsay{opacity:.25}
+.reader p{margin:0 0 .9em}
+.w{cursor:pointer;border-radius:6px;padding:0 1px;-webkit-tap-highlight-color:transparent}
+.w.hard{text-decoration:none}
+.w.on{background:var(--hlA)}
+.reader{transition:color .2s}
+.reader.focus{color:color-mix(in srgb,var(--ink) 28%,var(--bg))}
+.reader.focus .w.hard{text-decoration-color:transparent}
+.reader.focus .w.on{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.reader{transition:none}}
+.note{color:var(--soft);font-size:14px;margin:0 0 18px}
+.btn{min-height:48px;padding:0 20px;border-radius:24px;border:0;background:var(--btn);color:var(--btnInk);font-weight:500;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+.btn:focus-visible,.tab:focus-visible,.size:focus-visible,.chunk:focus-visible,.chip:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+textarea{width:100%;min-height:240px;font-size:18px;line-height:1.6;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.status{margin:12px 0;color:var(--soft)}
+.status.err{color:var(--trap)}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{min-height:48px;padding:0 18px;border-radius:24px;border:1px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
+.chip.star::after{content:" ★";color:#e0a800}
+h2{font-size:22px;margin:28px 0 10px}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -10px 30px rgb(0 0 0/.12);border-radius:22px 22px 0 0;padding:14px max(4vw,16px) calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;max-height:72vh;overflow-y:auto}
+.sheet:not(.open){visibility:hidden;transition:transform .22s ease,visibility 0s .22s}
+.sheet.open{transform:none}
+.sheet{overscroll-behavior:contain}html.sheetlock,html.sheetlock body{overflow:hidden}
+.sheetbg{position:fixed;inset:0;z-index:9;background:rgb(0 0 0/.55);opacity:0;pointer-events:none;transition:opacity .22s ease;touch-action:none}
+.sheet.open ~ .sheetbg{opacity:1;pointer-events:auto}
+.sheet .in{max-width:760px;margin:0 auto}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.big{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:clamp(34px,9vw,52px);line-height:1.2;font-weight:500;margin:6px 0 4px}
+.chunk{border:0;border-radius:10px;padding:2px 8px;cursor:pointer;font-weight:500}
+.chunk:nth-child(odd){background:var(--hlA)}.chunk:nth-child(even){background:var(--hlB)}
+.chunk.hide,.chunk.hide.aff:nth-child(n){background:linear-gradient(var(--line),var(--line)) left bottom/100% 4px no-repeat;color:transparent;border-radius:0}
+.dot{color:var(--soft);font-size:.6em}
+.syl{color:var(--soft);font-size:18px;margin:4px 0 10px}
+.traps{list-style:none;padding:0;margin:8px 0}
+.traps li{margin:6px 0}.traps b{color:var(--trap);font-size:20px;margin-right:8px}
+.mean{font-size:18px;margin:10px 0;padding:10px 14px;border-left:4px solid var(--hlB)}
+#sheet .big{margin:2px 0 0}#sheet .syl{margin:2px 0 0;font-size:16px}
+#sheet .mean{margin:10px 0 0;padding:2px 0 2px 12px;line-height:1.45}
+#sheet .traps{margin:8px 0 0}#sheet .traps:empty{display:none}
+.srow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.close{float:right;min-width:44px;min-height:44px;border:0;background:none;font-size:26px;cursor:pointer;color:var(--soft)}
+.pop{position:absolute;z-index:8;left:0;top:0;width:max-content;min-width:180px;max-width:min(560px,calc(100vw - 16px));background:var(--pop);border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:18px;box-shadow:0 14px 40px rgb(0 0 0/.28),0 2px 6px rgb(0 0 0/.12);padding:12px 14px 6px;display:none;flex-direction:column;align-items:center}
+.pop.open{display:flex}
+/* Knappene ligger alltid under ordet, også når boblen står over teksten */
+.pbig{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;font-size:clamp(32px,calc(var(--fs) * 1.6),52px);line-height:1.15}
+.prow{display:flex;gap:8px;justify-content:flex-end;align-self:stretch;margin-top:8px;opacity:.85;transition:opacity .15s}
+.prow:hover,.prow:focus-within{opacity:1}
+.prow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}#pStep{grid-area:1/1;justify-self:start;display:inline-grid;justify-items:center}#pSay{grid-area:1/2}#pAsk,#pMore{grid-area:1/3;justify-self:end}#pStep::before,#pStep::after{grid-area:1/1}#pStep::before{content:"Begynn på nytt";visibility:hidden}#pStep::after{content:attr(data-l)}
+.pbtn{min-height:34px;min-width:34px;padding:0 12px;border-radius:17px;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--soft);cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center}
+@media(hover:hover){.pbtn:hover{background:color-mix(in srgb,var(--ink) 12%,transparent)}}
+.pbtn svg{width:16px;height:16px}
+.pbtn:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.pst{margin:6px 0 0;font-size:14px;color:var(--soft)}.pst:empty{display:none}
+.arrow{position:absolute;width:14px;height:14px;background:var(--pop);border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);transform:rotate(45deg)}
+.pop.above .arrow{bottom:-8px;border-top:0;border-left:0}
+.pop.below .arrow{top:-8px;border-bottom:0;border-right:0}
+.readbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 18px}.readbar .note{margin:0;flex:1 1 260px}
+.pill{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);background:none;cursor:pointer;font-size:15px;color:var(--soft)}
+.pill[aria-pressed=true]{background:var(--hlB);color:var(--ink);border-color:transparent}
+.pill:focus-visible,.abtn:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.reader.ark .seg.done{color:color-mix(in srgb,var(--ink) 38%,var(--bg))}
+.reader.ark .seg.done .w.hard{text-decoration-color:transparent}
+.reader.ark .seg.todo{display:none}
+.reader.ark .seg.done.peek{color:var(--ink)}
+.reader.ark.peeking .seg.cur{color:color-mix(in srgb,var(--ink) 38%,var(--bg))}
+.reader.ark.peeking .seg.cur .w.hard{text-decoration-color:transparent}
+.reader.ark.peeking .readbtn.on{visibility:hidden}
+.reader.ark .seg{transition:color .2s}
+.reader.ark .seg.done.peek .w.hard{text-decoration:none}
+.nw{white-space:nowrap}
+.reader .w.speaking{background:var(--hlA);color:var(--ink)!important;border-radius:5px;box-shadow:0 0 0 2px var(--hlA)}
+.readbtn.on,.readbtn.peekon{visibility:visible}
+.readbtn{visibility:hidden;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 2px 0 -2px;vertical-align:middle;border:0;border-radius:20px;background:none;color:var(--soft);opacity:.7;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.readbtn svg{width:20px;height:20px}.readbtn:focus-visible{opacity:1;outline:3px solid var(--btn)}
+@media(hover:hover){.readbtn:hover{opacity:1;background:var(--line)}}
+.reader.focus .readbtn{opacity:.25}
+.reader.ark.focus .seg.done{color:inherit}
+.reader.ark{padding-bottom:0}
+.arkbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom))}
+.arkin{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:center}
+.abtn{display:inline-flex;align-items:center;min-height:48px;padding:0 14px;border-radius:22px;border:0;background:none;cursor:pointer;font-size:15px;color:var(--soft);white-space:nowrap}
+.abtn:disabled{opacity:.35;cursor:default}
+.abtn.next{min-width:88px;justify-content:flex-end}
+.abtn:not(:disabled):active{color:var(--ink)}
+.prog{flex:1;opacity:.6;height:4px;border-radius:2px;background:var(--line);overflow:hidden}.prog span{display:block;height:100%;width:0;background:var(--hlB);transition:width .3s}
+@media(max-width:600px){.arkin{gap:4px}.abtn{padding:0 10px;font-size:13px}}
+.menuBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;z-index:7;width:44px;height:44px;border-radius:22px;border:0;background:var(--bg);color:color-mix(in srgb,var(--soft) 65%,var(--bg));cursor:pointer;display:grid;place-items:center}
+.menuBtn:focus-visible{color:var(--ink);outline:3px solid var(--btn)}
+@media(hover:hover){.menuBtn:hover{color:var(--ink)}}
+.menuBtn.fsTop{left:auto;right:10px}.menuBtn svg{width:22px;height:22px}
+.scrim{position:fixed;inset:0;z-index:11;background:rgb(0 0 0/.35);opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;bottom:0;left:0;z-index:12;width:min(300px,85vw);background:var(--card);border-right:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top)) 14px 20px;transform:translateX(-102%);transition:transform .22s ease,visibility 0s .22s;visibility:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.drawer.open{transform:none;visibility:visible;transition:transform .22s ease}
+.dhead{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-size:18px}
+.dclose{min-width:44px;min-height:44px;border:0;background:none;font-size:26px;color:var(--soft);cursor:pointer}
+.ditem{min-height:48px;text-align:start;padding:0 14px;border-radius:12px;border:0;background:none;cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ditem:hover{background:var(--line)}
+.ditem[aria-pressed=true]:not(.sw){background:var(--hlB)}
+.knob{width:40px;height:24px;border-radius:12px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.knob::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--bg);transition:transform .15s}
+.sw[aria-pressed=true] .knob{background:var(--btn)}.sw[aria-pressed=true] .knob::after{transform:translateX(16px)}
+.dlabel{margin:16px 14px 4px;font-size:13px;color:var(--soft)}
+.dsize{display:flex;align-items:center;gap:6px;padding:4px 14px;font-size:17px}.dsize span{margin-right:auto}
+.dnote{margin:auto 14px 0;padding-top:20px;font-size:14px;color:var(--soft)}
+.ditem:focus-visible,.dclose:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.drawer,.scrim{transition:none}}
+.fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--soft)}
+.fields input,.ledit input{min-height:44px;font:inherit;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+@media(max-width:600px){.fields{grid-template-columns:1fr}}
+.librow{display:flex;align-items:center;justify-content:space-between}
+.dlink{border:0;background:none;color:var(--soft);font-size:13px;min-height:32px;padding:0 6px;cursor:pointer;text-decoration:underline}
+.dlink[aria-pressed=true]{color:var(--btn)}
+.folder>summary{list-style:none;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;border-radius:12px;cursor:pointer;font-size:16px}
+.folder>summary::-webkit-details-marker{display:none}
+.folder>summary::before{content:"▸";color:var(--soft);transition:transform .15s}
+.folder[open]>summary::before{transform:rotate(90deg)}
+.folder>summary:hover{background:var(--line)}
+.folder .cnt{color:var(--soft);font-size:13px;margin-left:auto}
+.titem{display:block;width:100%;min-height:42px;text-align:start;padding:8px 14px 8px 36px;border:0;border-radius:12px;background:none;cursor:pointer;font-size:15px;line-height:1.35}
+.titem:hover{background:var(--line)}
+.titem.cur{background:var(--hlB)}
+.titem small{display:block;color:var(--soft);font-size:12px}
+.ledit{margin:4px 0 8px 36px;display:flex;flex-direction:column;gap:6px}
+.ledit .row{margin:4px 0;gap:6px}
+.ledit .btn{min-height:40px;padding:0 14px;font-size:14px}
+.btn.danger{background:var(--trap);color:#fff}
+.dsync{margin:6px 14px 0;font-size:12px;color:var(--soft)}
+.lempty{margin:4px 14px;font-size:14px;color:var(--soft)}
+.party{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.party canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cheer{position:relative;text-align:center;padding:28px 36px;border-radius:28px;background:var(--pop);box-shadow:0 20px 60px rgb(0 0 0/.3);animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+.cheer b{display:block;font-size:clamp(40px,11vw,72px);line-height:1.05;font-weight:700}
+.cheer span{display:block;margin-top:8px;font-size:18px;color:var(--soft)}
+.cheerbtns{display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+@keyframes pop{0%{transform:scale(.2);opacity:0}60%{opacity:1}100%{transform:scale(1)}}
+.party.out{opacity:0;transition:opacity .4s}
+@media(prefers-reduced-motion:reduce){.cheer{animation:none}}
+.xpbox{margin:18px auto 0;max-width:300px;text-align:start}
+.xpgain{font-size:28px;font-weight:700;text-align:center;color:var(--btn);margin-bottom:8px;font-variant-numeric:tabular-nums}
+.xprow{display:flex;align-items:center;gap:10px}
+.lvl{font-weight:700;font-size:15px;white-space:nowrap}
+.xpbar{flex:1;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.xpbar i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#5cc97b,#ffd84d)}
+.xpbar i.anim{transition:width 1.1s cubic-bezier(.3,.8,.3,1)}
+.xpinfo{margin-top:6px;font-size:14px;color:var(--soft);text-align:center;font-variant-numeric:tabular-nums}
+.cheer.levelup b{color:#e0a800}
+.cheer.bump{animation:bump .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+.mylvl{margin:0 14px 12px;padding:12px 14px;border-radius:14px;background:var(--line)}
+.mylvl .mlt{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}.mylvl .mlt span{color:var(--soft);font-size:14px}
+.mylvl small{display:block;margin-top:6px;color:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}
+.mylvl .xpbar{background:var(--card)}
+.home{display:flex;flex-direction:column;align-items:center;max-width:420px;margin:0 auto}
+.hello{align-self:flex-start;font-size:26px;font-weight:700;margin:0 0 22px}
+.badge{width:140px;height:140px;border-radius:50%;border:10px solid var(--lvc,#EF9F27);display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--line)}
+.badge span{font-size:14px;color:var(--soft)}.badge b{font-size:52px;line-height:1}
+.lname{font-size:22px;font-weight:700;margin:12px 0 18px}
+.xpbar.big{width:100%;flex:none;height:16px;border-radius:8px}
+.hinfo{margin:8px 0 0;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin:24px 0}
+.stats div{background:var(--line);border-radius:12px;padding:10px 14px}.stats small{display:block;font-size:13px;color:var(--soft)}.stats b{font-size:24px}
+.cont{width:100%;display:flex;align-items:center;gap:12px;text-align:start;padding:14px 16px;border-radius:16px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--card);cursor:pointer;min-height:64px}
+.cont svg{width:24px;height:24px;color:var(--btn);flex:none}.cont b{display:block;font-size:17px}.cont small{display:block;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cont span{min-width:0}
+.contbody{flex:1;display:block}
+.cprog{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}
+.cprog i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#5cc97b,#ffd84d)}
+.hbtns{display:flex;gap:8px;width:100%;margin-top:10px}.hbtns button{flex:1;min-height:48px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--soft);font-size:15px;cursor:pointer}
+.cont:focus-visible,.hbtns button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.badge.pop{animation:bump .5s cubic-bezier(.2,1.8,.4,1)}
+.hlink{margin-top:14px;border:0;background:none;color:var(--soft);font-size:15px;text-decoration:underline;min-height:44px;cursor:pointer}
+.hset{width:100%;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;color:var(--soft);flex-wrap:wrap}
+.seg2{display:inline-flex;padding:3px;border-radius:22px;background:var(--line)}
+.seg2 button{min-height:40px;padding:0 14px;border:0;border-radius:19px;background:none;color:var(--soft);font-size:15px;cursor:pointer}
+.seg2 button[aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.sizes{display:inline-flex;align-items:center;gap:6px}.fsval{min-width:2.2em;text-align:center;color:var(--ink);font-variant-numeric:tabular-nums}
+.hbtn2{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;font-size:15px}
+.seg2 button:focus-visible,.hbtn2:focus-visible,.hlink:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.vhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.vhead h2{margin:0}
+#viewLib .titem{padding-left:36px}
+.stats .stat{background:var(--line);border-radius:12px;padding:10px 14px;border:0;text-align:start;color:inherit;font:inherit;cursor:pointer}
+.stat small{display:block;font-size:13px;color:var(--soft)}.stat b{font-size:24px}.stat:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.modal{position:fixed;inset:0;z-index:25;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.mcard{width:min(520px,100%);max-height:85vh;overflow-y:auto;background:var(--card);border-radius:20px;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+.mcard h2{margin:0 0 4px;font-size:20px}
+.lrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lrow .lt{flex:1;min-width:0}.lrow .lt b{display:block;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lrow small{color:var(--soft);font-size:13px}
+.lrow .xp{font-variant-numeric:tabular-nums;color:var(--soft);font-size:14px}
+.lrow button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;font-size:14px}
+.lrow button.arm{background:var(--trap);color:#fff;border-color:var(--trap)}
+.manual{margin-top:14px}.manual summary{cursor:pointer;color:var(--soft);min-height:40px;display:flex;align-items:center}
+.fspreview{margin:0;padding:12px 14px;border-radius:12px;background:var(--line);color:var(--ink);font-size:var(--fs);line-height:1.6;overflow-wrap:anywhere}
+.who{align-self:flex-start;display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--ink);padding:4px 4px 4px 0;margin:0 0 22px;cursor:pointer;min-height:48px}
+.who .hello{margin:0;font-size:26px;font-weight:700}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none}
+.who .swap{font-size:13px;color:var(--soft);text-decoration:underline;margin-left:2px}
+.who:focus-visible{outline:3px solid var(--btn);outline-offset:2px;border-radius:12px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}
+.pcard{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
+.pcard .av{width:72px;height:72px;font-size:32px}.pcard b{font-size:20px}.pcard small{color:var(--soft);font-size:14px}
+.pcard.cur{border-color:var(--btn)}
+.pcard:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.pform{margin:8px 0 16px;padding:14px;border-radius:14px;background:var(--line)}
+.av.photo{background-size:cover!important;background-position:center!important;color:transparent}
+.av.big{width:88px;height:88px;font-size:38px}
+.pphoto{display:flex;align-items:center;gap:14px;margin-bottom:10px;flex-wrap:wrap}
+.pcard .warn{color:var(--trap);font-size:13px}
+.pinwrap{align-items:center}
+.pincard{text-align:center;display:flex;flex-direction:column;align-items:center;max-width:360px}
+.pincard h2{margin:12px 0 4px}
+.dots{display:flex;gap:14px;margin:12px 0 4px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--soft)}.dots i.on{background:var(--ink);border-color:var(--ink)}
+.dots.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.keys{display:grid;grid-template-columns:repeat(3,72px);gap:12px;margin:8px 0 12px}
+.keys button{width:72px;height:72px;border-radius:50%;border:1px solid var(--line);background:var(--line);color:var(--ink);font-size:28px;cursor:pointer;font:inherit;font-size:28px}
+.keys button:active{background:var(--soft)}.keys button.ghost{background:none;border:0;font-size:22px}
+.keys button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.cropper{margin:4px 0 14px}
+.cropview{position:relative;width:240px;height:240px;border-radius:50%;overflow:hidden;background:#000;touch-action:none;cursor:grab;margin:0 auto;box-shadow:0 0 0 3px var(--btn)}
+.cropview:active{cursor:grabbing}
+.cropview img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none;pointer-events:none}
+.zoomrow{display:flex;align-items:center;gap:10px;max-width:280px;margin:12px auto 0;color:var(--soft);font-size:20px}
+.zoomrow input{flex:1;accent-color:var(--btn);min-height:44px}
+.newtext .nh{margin:0 0 14px}
+.srcbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.src{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.src svg{width:30px;height:30px;color:var(--btn)}
+.src:focus-visible,.src:focus-within{outline:3px solid var(--btn);outline-offset:2px}
+.pages{display:flex;gap:10px;overflow-x:auto;padding:14px 2px 4px}
+.page{position:relative;flex:none;width:72px;height:96px;border-radius:10px;background:var(--line) center/cover no-repeat;border:2px solid transparent}
+.page.ok{border-color:#5cc97b}.page.err{border-color:var(--trap)}
+.page .num{position:absolute;left:4px;bottom:4px;background:rgb(0 0 0/.6);color:#fff;font-size:12px;padding:1px 6px;border-radius:8px}
+.page .st{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0/.45);color:#fff;font-size:12px;border-radius:8px;text-align:center}
+.page .x{position:absolute;right:-8px;top:-8px;width:28px;height:28px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:16px;cursor:pointer;line-height:1}
+.page.add{display:grid;place-items:center;border:2px dashed var(--line);background:none;color:var(--soft);font:inherit;font-size:13px;cursor:pointer;text-align:center;padding:4px}
+.page.add b{display:block;font-size:26px;line-height:1;color:var(--btn)}
+.txtwrap{margin-top:10px}
+.lbl{display:flex;align-items:baseline;gap:8px;font-size:15px;margin-bottom:6px}.lbl small{color:var(--soft);font-size:13px}
+#input{min-height:180px}
+.btn.wide{width:100%;margin-top:16px;min-height:54px;font-size:18px}
+.nfoot{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.voiceset{width:100%}.voiceset summary{cursor:pointer;color:var(--soft);min-height:44px;display:flex;align-items:center}
+.chunk.aff:nth-child(n){background:light-dark(#d6e6fb,#1e3a5f)}
+.hrow .sub{font-size:12px;color:var(--soft)}
+.runs{display:flex;align-items:flex-end;justify-content:center;gap:14px;height:96px;margin:14px 0 4px}
+.runs div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.cheer .runs span{display:block;margin:0;font-size:12px;color:inherit}
+.runs i{display:block;width:34px;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--soft) 60%,transparent)}
+.runs div.now i{background:#1D9E75}.runs div.now{color:var(--ink);font-weight:700}
+.speed{margin:4px 0 0;font-size:16px;font-weight:700;color:#1D9E75}
+.xpbonus{margin-top:6px;font-size:13px;color:var(--soft);text-align:center}
+.warmcard,.quizcard{max-width:440px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.warmcard .pbig{margin:22px 0 14px;font-size:clamp(34px,10vw,52px)}
+.qhead{display:flex;align-items:center;justify-content:space-between;width:100%}
+.qtext{font-size:20px;font-weight:700;margin:10px 0 14px;text-align:start;width:100%}
+.qopts{display:flex;flex-direction:column;gap:10px;width:100%}
+.qopts button{min-height:52px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:17px;text-align:start;cursor:pointer}
+.qopts button.ok{border:2px solid #1D9E75;background:light-dark(#e1f5ee,#0d3b2e)}
+.qopts button.no{border:2px solid var(--trap);opacity:.7}
+.qfb{min-height:1.4em;margin:12px 0 0;font-size:15px}
+.trcard{margin:16px 0;padding:24px 16px;border-radius:18px;border:1px solid var(--line);background:var(--card);text-align:center}
+.trword{font-size:clamp(36px,11vw,56px);font-weight:700;margin-bottom:8px}
+.trchunks{justify-content:center;margin:6px 0 12px}
+.trmean{color:var(--soft);font-size:16px;margin:0 0 10px}
+.trans{margin-top:16px}
+.trdone{margin:16px 0;padding:24px;border-radius:18px;background:var(--line);text-align:center}.trdone b{font-size:22px}
+.chip .bx{font-size:12px;color:var(--soft);margin-left:6px}
+.trhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:28px}.trhead h2{margin:0}
+.trEdit{min-height:36px;padding:0 14px;border-radius:18px;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--soft);font-size:14px;cursor:pointer}
+.chip.del .bx{display:none}.chip .dx{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:8px;border-radius:50%;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--soft);font-size:15px;line-height:1}
+.reader{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.w.mark{text-decoration:underline wavy 2px;text-decoration-color:var(--trap)!important;text-underline-offset:6px}
+#sSay svg,#sMeanSay svg,#trSay svg,#wSay svg,#qSay svg{width:20px;height:20px;vertical-align:-4px}
+.ratebox{display:flex;align-items:center;gap:8px;flex:1 1 100%}
+.ratebox input{flex:1;min-width:90px;accent-color:var(--btn);min-height:40px}
+.rctl{flex:1;display:flex;justify-content:center;gap:6px}
+.rctl .abtn{gap:6px;color:var(--ink)}.rctl svg{width:16px;height:16px}
+/* ---------- Bokhylla ---------- */
+.shelfname{margin:22px 0 10px;font-size:15px;font-weight:700;color:var(--soft);display:flex;align-items:center;gap:8px}
+.shelfname .cnt{font-weight:400;font-size:13px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));column-gap:14px;row-gap:26px;padding:0 6px}
+.slot{position:relative;padding-bottom:12px;display:flex;align-items:flex-end}
+.slot::after{content:"";position:absolute;left:-14px;right:-14px;bottom:0;height:12px;border-radius:3px;background:linear-gradient(#c9935a,#a56f37);box-shadow:0 3px 0 #7d5226}
+.book{position:relative;width:100%;aspect-ratio:3/4;border:0;padding:0;border-radius:4px 10px 10px 4px;background:var(--bk);color:var(--bkink);cursor:pointer;font:inherit;text-align:start;display:flex;flex-direction:column;box-shadow:inset 9px 0 0 var(--bksp),0 2px 0 rgb(0 0 0/.15);transition:transform .15s}
+.book .bt{flex:1;min-height:0;padding:10px 10px 0 17px;overflow:hidden}
+.book .btt{font-size:14px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;hyphens:none;word-break:normal}
+.book.cur .bt{padding-right:22px}
+.book .bs{height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 8px 0 17px;font-size:12px;font-weight:700}
+.book .pbar{flex:1;height:6px;border-radius:3px;background:rgb(0 0 0/.15);overflow:hidden}.book .pbar i{display:block;height:100%;background:var(--bksp);border-radius:3px}
+.book .stamp{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:10px;background:var(--bksp);color:#fff}
+.book .new{padding:1px 7px;border-radius:10px;background:rgb(255 255 255/.7);color:var(--bkink)}
+.book .rib{position:absolute;top:-3px;right:8px;width:14px;height:30px;background:#E24B4A;clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+.book.cur{transform:translateY(-6px)}
+.book:focus-visible{outline:3px solid var(--btn);outline-offset:3px}
+.book.add{background:none;border:2px dashed color-mix(in srgb,var(--soft) 60%,transparent);box-shadow:none;color:var(--soft);align-items:center;justify-content:center;font-size:14px;font-weight:400;text-align:center}
+.book.add b{display:block;font-size:30px;line-height:1;color:var(--btn)}
+.book.editing{outline:3px solid var(--btn);outline-offset:3px}
+.shelf .ledit{grid-column:1/-1;margin:0}
+.pclose{position:absolute;top:-12px;right:-12px;width:28px;height:28px;border-radius:50%;border:0;background:color-mix(in srgb,var(--ink) 6%,var(--pop));color:var(--soft);display:grid;place-items:center;padding:0;cursor:pointer;z-index:2}
+.pclose::before{content:"";position:absolute;inset:-8px}
+.pclose svg{width:14px;height:14px}
+.pclose:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+.hidden{display:none!important}
+select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:100%}
+@media(prefers-reduced-motion:reduce){.sheet,.sheetbg{transition:none}}
+@media(max-width:600px){.top{gap:6px}.top h1{width:100%;font-size:18px}.tab{padding:0 12px}.size{min-width:42px}.reader{line-height:1.9}}
+</style>
+</head>
+<body>
+<button class="menuBtn fsTop hidden" id="fsBtn" aria-label="Fullskjerm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="fsIcon" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<button class="menuBtn hidden" id="homeBtn" aria-label="Til hjem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+
+<main>
+  <section id="viewHome" class="home">
+    <button class="who" id="whoBtn" aria-label="Bytt profil"><span class="av" id="hAv">K</span><span class="hello">Hei, <span id="hName2"></span>!</span><span class="swap">Bytt</span></button>
+    <div class="badge" id="badge"><span>Nivå</span><b id="hLvl">1</b></div>
+    <p class="lname" id="hName">Lesespire</p>
+    <div class="xpbar big"><i id="hBar"></i></div>
+    <p class="hinfo" id="hInfo"></p>
+    <div class="stats">
+      <button class="stat" id="hTextsBtn" aria-label="Tekster lest, trykk for å justere"><small>Tekster lest</small><b id="hTexts">0</b></button>
+      <button class="stat" id="hTrainBtn"><small>Ordtrening</small><b id="hStars">0</b><small id="hTrainSub">ord i dag</small></button>
+    </div>
+    <button class="cont" id="hCont">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+      <span class="contbody"><b id="hContT">Fortsett å lese</b><small id="hContS"></small><span class="cprog" aria-hidden="true"><i id="hContBar"></i></span></span>
+    </button>
+    <div class="hbtns"><button id="hLib">Mine tekster</button><button id="hNew">Ny tekst</button></div>
+    <div class="hset">
+      <div class="hrow"><span>Vis om gangen</span>
+        <div class="seg2" role="radiogroup" aria-label="Vis om gangen">
+          <button role="radio" id="stepS" aria-checked="true">Én setning</button><button role="radio" id="stepP" aria-checked="false">Ett avsnitt</button>
+        </div></div>
+      <div class="hrow"><span>Svart bakgrunn</span><div class="seg2" role="radiogroup" aria-label="Svart bakgrunn"><button role="radio" id="blackOn" aria-checked="false">På</button><button role="radio" id="blackOff" aria-checked="true">Av</button></div></div>
+      <div class="hrow"><span>Oppvarming før teksten</span><div class="seg2" role="radiogroup" aria-label="Oppvarming"><button role="radio" id="warmOn" aria-checked="true">På</button><button role="radio" id="warmOff" aria-checked="false">Av</button></div></div>
+      <div class="hrow"><span>Lyd for lyd <small class="sub">for nybegynnere</small></span><div class="seg2" role="radiogroup" aria-label="Lyd for lyd"><button role="radio" id="phonOn" aria-checked="false">På</button><button role="radio" id="phonOff" aria-checked="true">Av</button></div></div>
+      <div class="hrow rate"><span>Lesehastighet <small class="sub" id="rateVal">1,0×</small></span><span class="ratebox"><small class="sub">Sakte</small><input id="rateSl" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="Lesehastighet for opplesing"><small class="sub">Rask</small><button class="hbtn2" id="rateTry" type="button">Prøv</button></span></div>
+      <div class="hrow"><span>Tekststørrelse</span><span class="sizes"><button class="size" id="smaller" aria-label="Mindre tekst">A−</button><span id="fsVal" class="fsval">24</span><button class="size" id="bigger" aria-label="Større tekst">A+</button></span></div>
+      <p class="fspreview" id="fsPreview" aria-label="Forhåndsvisning av tekststørrelsen"></p>
+    </div>
+  </section>
+  <section id="viewProfiles" class="hidden">
+    <div class="vhead"><h2>Hvem skal lese?</h2><button class="dlink" id="profEdit" aria-pressed="false">Rediger</button></div>
+    <div class="plist" id="plist"></div>
+    <div class="pform hidden" id="pform">
+      <div class="pphoto"><span class="av big" id="pAvPrev"></span>
+        <span class="row" style="margin:0"><label class="btn ghost" for="pPhoto" style="display:inline-flex;align-items:center">Velg bilde</label><button class="btn ghost hidden" id="pPhotoDel" type="button">Fjern bilde</button></span>
+        <input id="pPhoto" type="file" accept="image/*" class="hidden"></div>
+      <div class="cropper hidden" id="cropper">
+        <p class="note" style="margin:0 0 8px">Dra bildet for å flytte det. Klyp med to fingre eller bruk glideren for å zoome.</p>
+        <div class="cropview" id="cropView"><img id="cropImg" alt="" draggable="false"></div>
+        <div class="zoomrow"><span aria-hidden="true">−</span><input id="cropZoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span aria-hidden="true">+</span></div>
+        <div class="row"><button class="btn" id="cropOk" type="button">Bruk bildet</button><button class="btn ghost" id="cropCancel" type="button">Avbryt</button></div>
+      </div>
+      <div class="fields"><label>Navn<input id="pName" type="text" maxlength="24" autocomplete="off"></label><label>Alder<input id="pAge" type="number" min="3" max="18" inputmode="numeric"></label></div>
+      <div class="fields"><label><span id="pPinLbl">PIN-kode (4 siffer)</span><input id="pPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></label></div>
+      <p class="status err" id="pErr"></p>
+      <div class="row"><button class="btn" id="pSave">Lagre</button><button class="btn ghost" id="pCancel">Avbryt</button><button class="btn ghost hidden" id="pDel">Slett profil</button></div>
+    </div>
+    <div class="row"><button class="btn ghost hidden" id="pAdd">+ Legg til profil</button></div>
+    <p class="note" id="pNote"></p>
+  </section>
+  <section id="viewLib" class="hidden">
+    <div class="vhead"><h2>Bokhylla mi</h2><button class="dlink" id="libEdit" aria-pressed="false">Rediger</button></div>
+    <div id="lib"></div>
+    <p class="dsync" id="libSync"></p>
+    <button class="hidden" id="libNew" type="button">Ny tekst</button>
+  </section>
+  <section id="viewRead" class="hidden">
+    <div class="readerwrap"><div class="reader" id="reader"></div><button class="stepsay hidden" id="stepSay" type="button" aria-label="Les utvalget høyt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button><button class="stepsay hidden" id="stepSayAll" type="button" aria-label="Les herfra til der du er"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l6 4-6 4z" fill="currentColor"/><path d="M13 7h7M13 12h7M4 18h16"/></svg></button></div>
+    <div id="tail" aria-hidden="true"></div>
+  </section>
+
+  <section id="viewPractice" class="hidden">
+    <div class="vhead"><h2>Ordtrening</h2><span class="note" id="trCount" style="margin:0"></span></div>
+    <div class="trcard" id="trCard">
+      <div class="trword" id="trWord"></div>
+      <div class="pbig trchunks hidden" id="trChunks"></div>
+      <p class="trmean hidden" id="trMean"></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn ghost" id="trShow" type="button">Vis bitene</button>
+        <button class="btn ghost" id="trSay" type="button" aria-label="Les ordet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+      </div>
+      <div class="row trans" style="justify-content:center">
+        <button class="btn" id="trKnew" type="button">Jeg kunne det ✓</button>
+        <button class="btn ghost" id="trMore" type="button">Øv mer</button>
+      </div>
+    </div>
+    <div class="trdone hidden" id="trDone"><b id="trDoneT">Ferdig for i dag!</b><p class="note" id="trDoneS"></p></div>
+    <div class="trhead"><h2>Alle øveord</h2><button class="trEdit" id="trEdit" type="button" aria-pressed="false">Fjern ord</button></div>
+    <p class="note" id="trEmpty">Ord du trykker på mens du leser, havner her og kommer tilbake til trening om noen dager.</p>
+    <div class="chips" id="trAll"></div>
+  </section>
+
+  <section id="viewNew" class="hidden newtext">
+    <h2 class="nh">Ny tekst</h2>
+    <div class="srcbtns">
+      <label class="src" for="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Ta bilde</span></label>
+      <label class="src" for="pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg><span>Velg bilder</span></label>
+      <button class="src" id="pasteBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h6M9 16h4"/></svg><span>Lim inn</span></button>
+    </div>
+    <input id="photo" type="file" accept="image/*" capture="environment" class="hidden">
+    <input id="pick" type="file" accept="image/*" multiple class="hidden">
+    <div class="pages hidden" id="pages" aria-label="Sider"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="txtwrap hidden" id="txtWrap">
+      <label class="lbl" for="input">Teksten <small>Sjekk at den ble riktig</small></label>
+      <textarea id="input" placeholder="Lim inn teksten her …"></textarea>
+      <div class="fields">
+        <label>Tittel<input id="newTitle" type="text" placeholder="Lages fra de første ordene"></label>
+        <label>Mappe<input id="newFolder" type="text" list="folderList"></label>
+        <datalist id="folderList"></datalist>
+      </div>
+      <button class="btn wide" id="analyze">Start lesingen</button>
+    </div>
+    <div class="nfoot">
+      <button class="dlink" id="sampleBtn">Bruk eksempeltekst</button>
+      <details class="voiceset"><summary>Opplesing og stemme</summary>
+        <div class="row" style="align-items:center">
+          <select id="voiceSel" aria-label="Velg stemme"></select>
+          <button class="btn ghost" id="voiceTest">Test: «kjellergangen»</button>
+        </div>
+        <p class="note" id="voiceInfo"></p>
+        <div class="note hidden" id="voiceHelp">
+          <p><b>Slik får du norsk stemme:</b></p>
+          <p>iPad: Innstillinger → Tilgjengelighet → Opplest innhold → Stemmer → Norsk. Last ned en stemme, gjerne en forbedret versjon.</p>
+          <p>Android: Innstillinger → Tekst-til-tale → Googles talemotor → Installer stemmedata → Norsk.</p>
+          <p>Virker det fortsatt ikke inne i Claude-appen, kan du åpne lenken til siden i Safari eller Chrome i stedet.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" role="dialog" aria-label="Ordhjelp">
+  <div class="in">
+    <button class="close" id="closeSheet" aria-label="Lukk">×</button>
+    <div class="big" id="sWord"></div>
+    <div class="syl" id="sSyl"></div>
+    <div class="hidden" aria-hidden="true"><button id="sStep" tabindex="-1"></button><button id="sStar" tabindex="-1"></button></div>
+    <div class="mean hidden" id="sMean"></div>
+    <ul class="traps" id="sTraps"></ul>
+    <div class="srow">
+      <button class="btn ghost hidden" id="sMeanSay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg> Les forklaringen</button>
+      <button class="btn ghost" id="sSay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg> Les ordet</button>
+      <button class="btn ghost hidden" id="sAsk" type="button">Del opp ordet</button>
+    </div>
+    <p class="status" id="sStatus"></p>
+  </div>
+</div>
+<div class="sheetbg" id="sheetBg" aria-hidden="true"></div>
+<div class="pop" id="pop" role="dialog" aria-label="Ordhjelp">
+  <button class="pclose" id="pClose" type="button" aria-label="Lukk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+  <div class="pbig" id="pWord"></div>
+  <div class="prow">
+    <button class="pbtn" id="pStep" data-l="Bit for bit" aria-label="Bit for bit"></button>
+    <button class="pbtn" id="pSay" aria-label="Les ordet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+    <button class="pbtn hidden" id="pAsk">Del opp</button>
+    <button class="pbtn" id="pMore">Mer</button>
+  </div>
+  <p class="pst" id="pStatus"></p>
+  <span class="arrow" id="pArrow"></span>
+</div>
+<div class="arkbar hidden" id="arkbar"><div class="arkin">
+  <button class="abtn quiet" id="prevBtn" aria-label="Forrige">‹ Tilbake</button>
+  <div class="prog" id="progWrap" aria-hidden="true"><span id="progFill"></span></div>
+  <div class="rctl hidden" id="rctl"><button class="abtn" id="rPause" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span>Pause</span></button><button class="abtn" id="rStop" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stopp</span></button></div>
+  <button class="abtn next" id="nextBtn">Neste ›</button>
+</div></div>
+<div class="party hidden" id="party" role="status">
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div class="cheer"><b id="cheerTitle">Bra jobbet!</b><span id="cheerSub">Du har lest hele teksten.</span>
+    <div class="runs hidden" id="cRuns"></div><p class="speed hidden" id="cSpeed"></p>
+    <div class="xpbox"><div class="xpgain" id="xpGain">+0 XP</div>
+      <div class="xprow"><span class="lvl" id="cLvl">Nivå 1</span><div class="xpbar"><i id="cBar"></i></div></div>
+      <div class="xpinfo" id="cInfo"></div><div class="xpbonus" id="cBonus"></div></div>
+    <div class="cheerbtns"><button class="btn" id="againBtn">Les på nytt</button><button class="btn ghost" id="doneBtn">Ferdig</button></div></div>
+</div>
+<div class="modal hidden" id="editStats" role="dialog" aria-label="Juster fremgang">
+  <div class="mcard">
+    <h2>Juster fremgang</h2>
+    <p class="note">Fjern en lesing som ble telt feil. XP og antall trekkes fra automatisk.</p>
+    <div id="eLog"></div>
+    <details class="manual"><summary>Juster tallene manuelt</summary>
+      <div class="fields"><label>Tekster lest<input id="eTexts" type="number" min="0" inputmode="numeric"></label><label>XP totalt<input id="eXp" type="number" min="0" inputmode="numeric"></label></div>
+      <div class="row"><button class="btn" id="eSave">Lagre tallene</button></div>
+    </details>
+    <div class="row"><button class="btn ghost" id="eClose">Lukk</button></div>
+  </div>
+</div>
+<div class="modal pinwrap hidden" id="pinModal" role="dialog" aria-label="PIN-kode">
+  <div class="mcard pincard">
+    <span class="av big" id="pinAv"></span>
+    <h2 id="pinTitle">Skriv PIN</h2>
+    <div class="dots" id="pinDots" aria-live="polite"><i></i><i></i><i></i><i></i></div>
+    <p class="status err" id="pinErr"></p>
+    <div class="keys" id="pinKeys"></div>
+    <div class="row" style="justify-content:center"><button class="btn ghost" id="pinForgot">Glemt PIN?</button><button class="btn ghost" id="pinCancel">Avbryt</button></div>
+  </div>
+</div>
+<div class="modal pinwrap hidden" id="warm" role="dialog" aria-label="Oppvarming">
+  <div class="mcard warmcard">
+    <p class="note" style="margin:0" id="wCount">Oppvarming</p>
+    <div class="pbig" id="wWord"></div>
+    <div class="row" style="justify-content:center">
+      <button class="btn ghost" id="wStep" type="button">Bit for bit</button>
+      <button class="btn ghost" id="wSay" type="button" aria-label="Les ordet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+    </div>
+    <button class="btn wide" id="wNext" type="button">Neste ord</button>
+    <button class="dlink" id="wSkip" type="button" style="margin-top:10px">Hopp over oppvarmingen</button>
+  </div>
+</div>
+<div class="modal pinwrap hidden" id="quiz" role="dialog" aria-label="Spørsmål">
+  <div class="mcard quizcard">
+    <div class="qhead"><span class="note" id="qCount" style="margin:0">Spørsmål 1 av 3</span><button class="pbtn" id="qSay" type="button" aria-label="Les spørsmålet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button></div>
+    <p class="qtext" id="qText"></p>
+    <div class="qopts" id="qOpts"></div>
+    <p class="qfb" id="qFb" aria-live="polite"></p>
+    <button class="btn wide hidden" id="qNext" type="button">Neste</button>
+    <button class="dlink" id="qSkip" type="button" style="margin-top:8px">Hopp over spørsmålene</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="bridge.js"></script>
+<script>
+{
+const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
+
+– Hvem er der? hvisket Elias forsiktig.
+
+Ingen svarte. Men oppe på høyloftet hørte de en merkelig lyd. Det skrapet og raslet, og plutselig kom en kattunge tuslende ut av skyggene. Elias ble så lettet at han begynte å fnise. Kattungen hadde funnet seg et hemmelig gjemmested.`;
+
+const SAMPLE_WORDS = [
+ {word:"storebroren",parts:["store","bror","en"],syllables:["sto","re","bro","ren"],traps:[],meaning:"Den eldste broren."},
+ {word:"oppdagelsesferd",parts:["opp","dag","els","es","ferd"],syllables:["opp","da","gel","ses","ferd"],traps:[],meaning:"En tur for å finne noe nytt og spennende."},
+ {word:"bestemorens",parts:["beste","mor","ens"],syllables:["bes","te","mo","rens"],traps:[],meaning:"Som tilhører bestemoren."},
+ {word:"knirket",parts:["knirk","et"],syllables:["knir","ket"],traps:[{letters:"kn",tip:"Begge lydene sies: k + n"}],meaning:"Lagde en knirkelyd."},
+ {word:"uhyggelig",parts:["u","hygge","lig"],syllables:["u","hyg","ge","lig"],traps:[{letters:"g",tip:"Endelsen -lig sies «li»"}],meaning:"Skummel, ikke koselig."},
+ {word:"hvem",parts:["hvem"],syllables:["hvem"],traps:[{letters:"hv",tip:"h er stum, si bare v"}],meaning:"Spørreord om en person."},
+ {word:"hvisket",parts:["hvisk","et"],syllables:["hvis","ket"],traps:[{letters:"hv",tip:"h er stum, si bare v"}],meaning:"Snakket veldig lavt."},
+ {word:"forsiktig",parts:["for","sikt","ig"],syllables:["for","sik","tig"],traps:[{letters:"g",tip:"g-en på slutten sies ikke"}],meaning:"Rolig og varsomt."},
+ {word:"høyloftet",parts:["høy","loft","et"],syllables:["høy","lof","tet"],traps:[{letters:"øy",tip:"Én glidende lyd"}],meaning:"Loftet i låven der høyet ligger."},
+ {word:"merkelig",parts:["merke","lig"],syllables:["mer","ke","lig"],traps:[{letters:"g",tip:"Endelsen -lig sies «li»"}],meaning:"Rar, uvanlig."},
+ {word:"plutselig",parts:["plutse","lig"],syllables:["plut","se","lig"],traps:[{letters:"g",tip:"Endelsen -lig sies «li»"}],meaning:"Helt uten varsel, med én gang."},
+ {word:"kattunge",parts:["katt","unge"],syllables:["katt","un","ge"],traps:[{letters:"ng",tip:"ng er én lyd"}],meaning:"En kattebaby."},
+ {word:"kattungen",parts:["katt","unge","n"],syllables:["katt","un","gen"],traps:[{letters:"ng",tip:"ng er én lyd"}],meaning:"Den lille katten."},
+ {word:"tuslende",parts:["tusl","ende"],syllables:["tus","len","de"],traps:[],meaning:"Gikk rolig og litt forsiktig."},
+ {word:"skyggene",parts:["skygg","ene"],syllables:["skyg","ge","ne"],traps:[{letters:"sky",tip:"sk foran y sies som «sj»"}],meaning:"De mørke stedene der lyset ikke når."},
+ {word:"begynte",parts:["be","gynte"],syllables:["be","gyn","te"],traps:[{letters:"gy",tip:"g foran y sies som j"}],meaning:"Startet."},
+ {word:"hemmelig",parts:["hemme","lig"],syllables:["hem","me","lig"],traps:[{letters:"g",tip:"Endelsen -lig sies «li»"}],meaning:"Noe ingen andre skal vite om."},
+ {word:"gjemmested",parts:["gjemme","sted"],syllables:["gjem","me","sted"],traps:[{letters:"gj",tip:"gj sies som j"}],meaning:"Et sted der man kan gjemme seg."}
+];
+
+const $ = id => document.getElementById(id);
+// Data som hører til hver profil får eget prefiks. Første profil ("main") bruker de gamle nøklene, så ingenting går tapt.
+const PER=new Set(["text","words","stars","fs","unit","pos","prog","lastView","lib","currentId","run","warmup","phon","rate","black"]);
+let activePid = (()=>{ try{ return JSON.parse(localStorage.getItem("lesehjelp.activeProfile"))||"main"; }catch(e){ return "main"; } })();
+const skey=(k,pid=activePid)=>"lesehjelp."+(PER.has(k)&&pid!=="main" ? "p."+pid+"."+k : k);
+const store = {
+  get(k,d,pid){try{const v=localStorage.getItem(skey(k,pid));return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v,pid){try{localStorage.setItem(skey(k,pid),JSON.stringify(v))}catch(e){}},
+  del(k,pid){try{localStorage.removeItem(skey(k,pid))}catch(e){}}
+};
+// ---------- Profiler ----------
+const AV_COLORS=["#1D9E75","#D4537E","#378ADD","#D85A30","#7F77DD","#BA7517"];
+let profiles = store.get("profiles", null);
+if (!profiles || !Array.isArray(profiles.list) || !profiles.list.length)
+  profiles = {updated:0, list:[{id:"main", name:store.get("name","Knut")||"Knut", age:10, color:AV_COLORS[0], lib:"lib", prog:"progress"}]};
+if (!profiles.list.some(p=>p.id===activePid)) activePid=profiles.list[0].id;
+const profile = (pid=activePid) => profiles.list.find(p=>p.id===pid) || profiles.list[0];
+const profileName = () => profile().name || "";
+
+let text = store.get("text", SAMPLE_TEXT);
+let words = store.get("words", SAMPLE_WORDS);
+let stars = store.get("stars", []);
+let fs = store.get("fs", 24);
+let sample = null, tts = null, canImages = false;
+let current = null, step = 0, activeSpan = null;
+
+const lex = () => { const m = {}; for (const w of words) if (w && typeof w.word === "string") m[w.word.toLowerCase()] = w; return m; };
+let map = lex();
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("show"),2400); }
+
+function setFs(v){ fs=Math.max(18,Math.min(40,v)); document.documentElement.style.setProperty("--fs",fs+"px"); store.set("fs",fs); requestAnimationFrame(()=>{ try{ positionSay(peekIdx>=0?peekIdx:cur); }catch(e){} }); const fv=$("fsVal"); if (fv) fv.textContent=fs; if (typeof placePop==="function") placePop(); }
+
+// Sikkerhetsnett: flytter skillet hvis det havnet inne i en bokstavgruppe som er én lyd
+const ONSET=["skj","kj","sj","tj","gj","hv","hj"], DIPH=["ei","øy","au","ai"], VOW="aeiouyæøå";
+function fixChunks(parts){
+  const p=parts.map(x=>String(x));
+  for (let i=0;i<p.length-1;i++){
+    let a=p[i], b=p[i+1]; const la=a.toLowerCase(), lb=b.toLowerCase();
+    for (const g of ONSET){ for (let k=1;k<g.length;k++){ if (la.endsWith(g.slice(0,k)) && lb.startsWith(g.slice(k)) && a.length>=k){ b=a.slice(-k)+b; a=a.slice(0,-k); break; } } }
+    if (la.endsWith("n") && lb.startsWith("g") && !(lb.length>1 && lb[1]==="g") && b.length>1){ a=a+b[0]; b=b.slice(1); }
+    for (const g of DIPH){ if (la.endsWith(g[0]) && lb.startsWith(g[1]) && b.length>1){ a=a+b[0]; b=b.slice(1); break; } }
+    // Dobbel konsonant står samlet i biten før: kat|ten → katt|en
+    { const x=a.slice(-1).toLowerCase(), y=b.slice(0,1).toLowerCase();
+      if (x && x===y && !VOW.includes(x) && /\p{L}/u.test(x) && b.length>1){ a=a+b[0]; b=b.slice(1); } }
+    p[i]=a; p[i+1]=b;
+  }
+  let q=p.filter(Boolean);
+  // En bit uten vokal, eller med bare én vokal, slås sammen med biten før (unntatt forstavelsen u-)
+  for (let i=1;i<q.length;i++){
+    const l=q[i].toLowerCase();
+    if (![...l].some(c=>VOW.includes(c)) || (l.length===1 && VOW.includes(l))){ q[i-1]+=q[i]; q.splice(i,1); i--; }
+  }
+  if (q.length>1 && ![...q[0].toLowerCase()].some(c=>VOW.includes(c))){ q[1]=q[0]+q[1]; q.shift(); }
+  return q;
+}
+function splitByLengths(orig, parts){
+  if (!Array.isArray(parts) || !parts.length) return [orig];
+  if (parts.join("").toLowerCase()===orig.toLowerCase()) parts=fixChunks(parts);
+  const joined = parts.join("").toLowerCase();
+  if (joined !== orig.toLowerCase()) return [orig];
+  const out=[]; let i=0;
+  for (const p of parts){ out.push(orig.slice(i,i+p.length)); i+=p.length; }
+  return out.filter(Boolean);
+}
+
+function fillWords(el, str){
+  for (const seg of str.split(/(\p{L}+(?:-\p{L}+)*)/u)){
+    if (!seg) continue;
+    if (/^\p{L}/u.test(seg)){
+      const s=document.createElement("span"); s.className="w"; s.textContent=seg; s.tabIndex=0;
+      if (map[seg.toLowerCase()]) s.classList.add("hard");
+      el.appendChild(s);
+    } else el.appendChild(document.createTextNode(seg));
+  }
+}
+const wc = str => (str.match(/\p{L}+/gu)||[]).length;
+// Deler et avsnitt i setninger uten å endre et eneste tegn. Lange setninger deles ved komma/tankestrek.
+function units(para){
+  const raw = para.split(/(?<=[.!?…]+[»"”')]*\s+)/u);
+  const sents=[];
+  for (const r of raw){
+    if (sents.length && !/^\s*(?:[«"„(]?\s*\p{Lu}|[-–—])/u.test(r)) sents[sents.length-1]+=r; else sents.push(r);
+  }
+  const out=[];
+  for (const st of sents){
+    if (wc(st)<=18){ out.push(st); continue; }
+    const pieces=st.split(/(?<=,\s+|\s[–—]\s+)/u);
+    let cur="";
+    for (let i=0;i<pieces.length;i++){
+      cur+=pieces[i];
+      const rest=pieces.slice(i+1).join("");
+      if (wc(cur)>=8 && wc(rest)>=5){ out.push(cur); cur=""; }
+    }
+    if (cur) out.push(cur);
+  }
+  return out.filter(u=>u.length);
+}
+let steps=[];
+function renderReader(){
+  const r=$("reader"); r.textContent="";
+  const paras = text.split(/\n\s*\n|\n/).map(s=>s.trim()).filter(Boolean);
+  let ui=0;
+  paras.forEach((para,pi)=>{
+    const p=document.createElement("p");
+    for (const u of units(para)){
+      const span=document.createElement("span"); span.className="seg"; span.dataset.u=ui++; span.dataset.p=pi;
+      fillWords(span,u); p.appendChild(span);
+    }
+    r.appendChild(p);
+  });
+  buildSteps(); applyArk(false);
+  try{ markHeld(); }catch(e){}
+}
+
+// ---------- Arkmodus ----------
+let ark = true, unit = store.get("unit", "s"), cur = 0;
+const textKey = () => text.length + ":" + text.slice(0,40);
+function buildSteps(){
+  const segs=[...document.querySelectorAll("#reader .seg")];
+  if (unit==="s") steps=segs.map(s=>[+s.dataset.u]);
+  else { steps=[]; for (const s of segs){ const p=+s.dataset.p; if (!steps.length || steps[steps.length-1].p!==p){ const a=[]; a.p=p; steps.push(a);} steps[steps.length-1].push(+s.dataset.u); } }
+  const saved=store.get("pos",null);
+  const mine = saved && saved.key===textKey();
+  const firstU = mine ? saved.u : 0;
+  finished = !!(mine && saved.done);
+  cur=Math.max(0, steps.findIndex(st=>st.includes(firstU)));
+  placeReadBtns();
+}
+let finished=false;
+function savePos(){ if (steps[cur]) store.set("pos",{key:textKey(), u:steps[cur][0], done:finished}); }
+// Opplesingsknappen limes til første ord, så de alltid står på samme linje
+const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+function addReadBtn(seg, idx, extra=""){
+  const b=document.createElement("button"); b.className="readbtn"+(extra?" "+extra:""); b.type="button"; b.dataset.step=idx;
+  b.setAttribute("aria-label", unit==="s" ? "Les setningen høyt" : "Les avsnittet høyt"); b.innerHTML=SPEAKER;
+  const wrap=document.createElement("span"); wrap.className="nw";
+  const firstW=seg.querySelector(".w");
+  const nodes=[]; for (let n=seg.firstChild; n; n=n.nextSibling){ nodes.push(n); if (n===firstW) break; }
+  seg.insertBefore(wrap, seg.firstChild); wrap.appendChild(b); for (const n of nodes) wrap.appendChild(n);
+}
+function removeReadBtn(wrap){
+  const seg=wrap.parentNode; const b=wrap.querySelector(".readbtn"); if (b) b.remove();
+  while (wrap.firstChild) seg.insertBefore(wrap.firstChild, wrap); wrap.remove();
+}
+function clearReadBtns(r){ r.querySelectorAll(".nw").forEach(removeReadBtn); r.querySelectorAll(".seg.peek").forEach(s=>s.classList.remove("peek")); }
+// Plass til knappen settes av foran hvert steg fra start, så teksten aldri flytter seg når knappen vises
+function placeReadBtns(){ clearReadBtns($("reader")); }
+// Høyttaleren plasseres i linjeavstanden over første ord i utvalget. Den tar ingen plass fra teksten.
+function positionSay(idx){
+  const b=$("stepSay"), r=$("reader");
+  if (idx==null || idx<0 || !ark || finished || !steps[idx]){ b.classList.add("hidden"); $("stepSayAll").classList.add("hidden"); return; }
+  const set=new Set(steps[idx]); let first=null;
+  for (const sg of r.querySelectorAll(".seg")) if (set.has(+sg.dataset.u)){ first=sg.querySelector(".w"); if (first) break; }
+  if (!first){ b.classList.add("hidden"); return; }
+  const rc=first.getClientRects()[0], wr=r.parentElement.getBoundingClientRect(); if (!rc){ b.classList.add("hidden"); return; }
+  const fsz=parseFloat(getComputedStyle(r).fontSize)||24;
+  const gapMid = rc.top - wr.top - Math.max(4, (fsz*2 - rc.height)/2);   // midt i luften over linjen
+  const x=Math.round(rc.left-wr.left-8), y=Math.round(gapMid-13);
+  const moved = b.dataset.step!==String(idx) || b.classList.contains("hidden");
+  b.dataset.step=idx; b.classList.remove("hidden");
+  b.style.transform=`translate(${x}px, ${y}px)`;
+  // Knapp nr. 2: les fra dette utvalget til og med det aktive. Vises bare når man har rullet tilbake.
+  const a=$("stepSayAll");
+  if (idx<cur){ a.dataset.from=idx; a.style.transform=`translate(${x+34}px, ${y}px)`; if (moved || a.classList.contains("hidden")) fadeIn(a); a.classList.remove("hidden"); }
+  else a.classList.add("hidden");
+  if (moved) fadeIn(b);
+}
+function fadeIn(el){ el.classList.remove("fadein"); void el.offsetWidth; el.classList.add("fadein"); }
+
+// Når man ruller tilbake, uthves utvalget nær midten av skjermen
+let peekIdx=-1, peekRaf=0;
+function schedulePeek(){ cancelAnimationFrame(peekRaf); peekRaf=requestAnimationFrame(updatePeek); }
+function stepRect(idx){
+  const set=new Set(steps[idx]||[]); let top=1e9, bot=-1e9;
+  for (const sg of $("reader").querySelectorAll(".seg")) if (set.has(+sg.dataset.u)) for (const rc of sg.getClientRects()){ top=Math.min(top,rc.top); bot=Math.max(bot,rc.bottom); }
+  return top<bot ? {top,bot} : null;
+}
+function updatePeek(){
+  const r=$("reader");
+  if (hlEl) return;
+  if (!ark || finished || $("viewRead").classList.contains("hidden")) return;
+  // Nær toppen av siden flyttes lese-linjen opp mot første utvalg, så også det kan velges
+  let mid=innerHeight*0.45; const r0=stepRect(0);
+  if (r0){ const T0=r0.top+scrollY, S=mid-T0; if (S>0 && scrollY<S) mid = T0 + 4 + scrollY; }
+  let best=-1, bestD=1e9;
+  for (let i=0;i<=cur && i<steps.length;i++){
+    const rc=stepRect(i); if (!rc) continue;
+    const d = mid<rc.top ? rc.top-mid : mid>rc.bot ? mid-rc.bot : 0;
+    if (d<bestD || (d===bestD && i===cur)){ bestD=d; best=i; }
+  }
+  setPeek((best>=0 && best<cur && bestD<140) ? best : -1);
+}
+function setPeek(want){
+  const r=$("reader");
+  if (want===peekIdx) return;
+  r.querySelectorAll(".seg.peek").forEach(s=>s.classList.remove("peek"));
+  peekIdx=want;
+  r.classList.toggle("peeking", want>=0);
+  positionSay(want>=0 ? want : cur);
+  if (want<0) return;
+  const set=new Set(steps[want]);
+  for (const sg of r.querySelectorAll(".seg")) if (set.has(+sg.dataset.u)) sg.classList.add("peek");
+}
+window.addEventListener("scroll", schedulePeek, {passive:true});
+$("stepSay").addEventListener("click",e=>{ e.stopPropagation(); readStep(+$("stepSay").dataset.step); });
+$("stepSayAll").addEventListener("click",e=>{ e.stopPropagation(); readRange(+$("stepSayAll").dataset.from, cur); });
+window.addEventListener("resize",()=>positionSay(peekIdx>=0?peekIdx:cur));
+window.addEventListener("resize", schedulePeek);
+
+// Siden slutter rett etter det aktive utvalget, så et hardt rull ikke kan gå forbi det.
+// Lengst ned man kan rulle, står det aktive utvalget omtrent der det plasseres når man trykker «Neste».
+function fitTail(){
+  const tail=$("tail"); if (!tail) return;
+  tail.style.height="0px";
+  if (!ark || finished || $("viewRead").classList.contains("hidden")) { tail.style.height=finished?"120px":"0px"; return; }
+  const el=$("reader").querySelector(".seg.cur"); if (!el) return;
+  const rc=el.getClientRects()[0]; if (!rc) return;
+  const curTopAbs=rc.top+window.scrollY;
+  const want=curTopAbs + innerHeight*0.7;
+  const have=document.documentElement.scrollHeight;
+  tail.style.height=Math.max(0, Math.round(want-have))+"px";
+}
+window.addEventListener("resize",()=>fitTail());
+function applyArk(scroll=true){
+  const r=$("reader"); r.classList.toggle("ark", ark);
+  $("arkbar").classList.toggle("hidden", !ark || $("viewRead").classList.contains("hidden"));
+  document.body.classList.toggle("arkon", ark);
+  const now=new Set(steps[cur]||[]), first=(steps[cur]||[0])[0];
+  for (const s of r.querySelectorAll(".seg")){
+    const u=+s.dataset.u;
+    const on = ark && !finished;
+    s.classList.toggle("cur", on && now.has(u));
+    s.classList.toggle("done", on && !now.has(u) && u<first);
+    s.classList.toggle("todo", on && !now.has(u) && u>first);
+  }
+  peekIdx=-1; r.classList.remove("peeking"); positionSay(cur); schedulePeek();
+  $("stepS").setAttribute("aria-checked", String(unit==="s")); $("stepP").setAttribute("aria-checked", String(unit!=="s"));
+  $("prevBtn").disabled = cur===0 && !finished;
+  $("nextBtn").textContent = finished ? "Les på nytt ↺" : cur>=steps.length-1 ? "Ferdig ✓" : "Neste ›";
+  $("progFill").style.width = finished ? "100%" : steps.length ? ((cur+1)/steps.length*100)+"%" : "0";
+  fitTail();
+  if (ark && scroll && !finished) scrollToCur();
+}
+function scrollToCur(){
+  const el=$("reader").querySelector(".seg.cur"); if (!el) return;
+  const top=el.getClientRects()[0]?.top ?? el.getBoundingClientRect().top;
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({top: top + window.scrollY - window.innerHeight*0.3, behavior: reduce?"auto":"smooth"});
+}
+// ---------- Erfaring (XP) og nivåer ----------
+const LEVEL_NAMES=["Lesespire","Ordjeger","Bokstavdetektiv","Setningsmester","Bokorm","Leseridder","Ordtrollmann","Lesehelt","Bokmester","Leselegende"];
+let prog = store.get("prog", {xp:0, texts:0}) || {xp:0, texts:0};
+if (!Array.isArray(prog.log)) prog.log=[];
+if (!prog.updated) prog.updated=0;
+let progDoc = null, progWriting = Promise.resolve();
+function levelInfo(xp){
+  let lvl=1, need=100, rest=Math.max(0,xp|0);
+  while (rest>=need){ rest-=need; lvl++; need=100+50*(lvl-1); }
+  return {lvl, into:rest, need, name: LEVEL_NAMES[Math.min(lvl,LEVEL_NAMES.length)-1] + (lvl>LEVEL_NAMES.length ? " "+(lvl-LEVEL_NAMES.length+1) : "")};
+}
+// Poeng for en ferdig tekst: 20 + 1 per 10 ord. Leses samme tekst igjen samme dag, gis halvparten.
+function xpFor(t, rereadToday){ const base=20+Math.round(wc(t)/10); return rereadToday ? Math.max(10,Math.round(base/2)) : base; }
+const LEVEL_COLORS=["#97C459","#1D9E75","#378ADD","#7F77DD","#D4537E","#D85A30","#EF9F27","#5DCAA5","#534AB7","#E2B714"];
+function renderLevel(){ if (!$("viewHome").classList.contains("hidden")) renderHome(); }
+function renderHome(){
+  const L=levelInfo(prog.xp);
+  const P=profile(); $("hName2").textContent=P.name||""; setAv($("hAv"),P);
+  $("hLvl").textContent=L.lvl; $("hName").textContent=L.name;
+  $("badge").style.setProperty("--lvc", LEVEL_COLORS[(L.lvl-1)%LEVEL_COLORS.length]);
+  $("hBar").style.width=(L.into/L.need*100)+"%";
+  $("hInfo").textContent=`${L.into} / ${L.need} XP til nivå ${L.lvl+1}`;
+  $("hTexts").textContent=prog.texts|0; const due=trainDue().length; $("hStars").textContent=due; $("hTrainSub").textContent = due===1?"ord i dag":"ord i dag";
+  $("rateSl").value=rateMul(); $("rateVal").textContent=fmtRate(rateMul());
+  $("warmOn").setAttribute("aria-checked",String(warmOn())); $("warmOff").setAttribute("aria-checked",String(!warmOn()));
+  applyBlack(); $("blackOn").setAttribute("aria-checked",String(blackOn())); $("blackOff").setAttribute("aria-checked",String(!blackOn()));
+  $("phonOn").setAttribute("aria-checked",String(phonMode())); $("phonOff").setAttribute("aria-checked",String(!phonMode()));
+  const firstSent=(text.split(/(?<=[.!?…])\s+/u)[0]||"").trim(); const words_=firstSent.split(/\s+/);
+  $("fsPreview").textContent = words_.length>12 ? words_.slice(0,12).join(" ")+" …" : firstSent;
+  const title = currentId && lib[currentId] ? lib[currentId].title : "Eksempeltekst";
+  $("hContT").textContent = finished ? "Les på nytt" : "Fortsett å lese";
+  $("hContS").textContent = title;
+  const pct = finished ? 100 : steps.length ? Math.round(cur/steps.length*100) : 0;
+  $("hContBar").style.width = pct+"%";
+  $("hCont").setAttribute("aria-label", (finished?"Les på nytt: ":"Fortsett å lese: ")+title+", "+pct+" prosent lest");
+}
+function saveProg(){
+  prog.updated=Date.now(); prog.log=prog.log.slice(-30);
+  store.set("prog",prog); renderLevel();
+  if (progDoc){ const snap=JSON.parse(JSON.stringify(prog)); progWriting=progWriting.then(()=>progDoc.set(snap).catch(()=>{})); }
+}
+function awardXp(quizXp=0, ms=0){
+  let reread=false;
+  const today=new Date().toDateString(), key=currentId||"sample";
+  reread = prog.log.some(r=>(r.textId||"sample")===key && new Date(r.at).toDateString()===today);
+  if (!reread && currentId && lib[currentId]){ const e=lib[currentId]; reread = !!e.lastRead && new Date(e.lastRead).toDateString()===today; }
+  const base=xpFor(text, reread), before=prog.xp;
+  // Fart: sammenlign med forrige gang samme tekst ble lest
+  if (!prog.runs || typeof prog.runs!=="object") prog.runs={};
+  const rk=currentId||"sample", hist=Array.isArray(prog.runs[rk])?prog.runs[rk]:[];
+  const prev=hist.length?hist[hist.length-1].ms:0;
+  const pct = ms>3000 && prev>3000 ? Math.round((prev-ms)/prev*100) : null;
+  const speedXp = pct!=null && pct>=5 ? 5 : 0;
+  if (ms>3000){ hist.push({at:Date.now(), ms}); prog.runs[rk]=hist.slice(-5); }
+  const gain=base+speedXp+(quizXp|0);
+  prog.xp=before+gain; prog.texts=(prog.texts|0)+1;
+  prog.log.push({id:"r"+Date.now().toString(36), textId:currentId||null, title: currentId&&lib[currentId] ? lib[currentId].title : "Eksempeltekst", gain, at:Date.now()});
+  saveProg();
+  return {gain, base, speedXp, quizXp:quizXp|0, before, after:prog.xp, reread, pct, runs:(prog.runs[rk]||[]).slice(-3)};
+}
+
+// ---------- Gratulerer ----------
+let partyEnd=null, partyRaf=0;
+function confetti(count=180){
+  const cv=$("confetti"), reduce=matchMedia("(prefers-reduced-motion: reduce)").matches; if (reduce) return;
+  const dpr=Math.min(2,window.devicePixelRatio||1), W=innerWidth, H=innerHeight;
+  cv.width=W*dpr; cv.height=H*dpr; const ctx=cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cols=["#ffd84d","#5cc97b","#4f7bff","#ff7a59","#c86bff","#38c6d9"], P=[];
+  for (let i=0;i<count;i++){
+    const left=i%2===0, ang=-Math.PI/2+(left?1:-1)*(0.35+Math.random()*0.45), sp=11+Math.random()*9;
+    P.push({x:left?-10:W+10,y:H*0.85,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,w:6+Math.random()*7,h:8+Math.random()*10,r:Math.random()*6,vr:(Math.random()-.5)*.35,c:cols[i%cols.length],wob:Math.random()*6,d:Math.random()*8|0});
+  }
+  cancelAnimationFrame(partyRaf); const t0=performance.now();
+  const frame=t=>{
+    const el=t-t0; ctx.clearRect(0,0,W,H);
+    for (const p of P){
+      if (el<p.d*30) continue;
+      p.vy+=0.28; p.vx*=0.985; p.vy*=0.985; p.x+=p.vx+Math.sin(el/180+p.wob)*0.6; p.y+=p.vy; p.r+=p.vr;
+      const k=Math.abs(Math.cos(el/150+p.wob));
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2*k,p.w,p.h*k+1); ctx.restore();
+    }
+    if (el<4200) partyRaf=requestAnimationFrame(frame); else ctx.clearRect(0,0,W,H);
+  };
+  partyRaf=requestAnimationFrame(frame);
+}
+function setBar(el, pct, animate){ el.classList.toggle("anim",animate); el.style.width=pct+"%"; }
+function celebrate(x){
+  const box=$("party"), cheer=box.querySelector(".cheer"), bar=$("cBar");
+  box.classList.remove("hidden","out"); cheer.classList.remove("levelup","bump");
+  cheer.style.animation="none"; void cheer.offsetWidth; cheer.style.animation="";
+  $("cheerTitle").textContent="Bra jobbet!"; $("cheerSub").textContent="Du har lest hele teksten.";
+  const A=levelInfo(x.before), B=levelInfo(x.after);
+  $("cLvl").textContent="Nivå "+A.lvl; setBar(bar, A.into/A.need*100, false);
+  $("cInfo").textContent=x.reread ? "Lest igjen i dag: halve poeng" : `${A.into} / ${A.need} XP`;
+  const bon=[]; if (x.speedXp) bon.push(`+${x.speedXp} for fart`); if (x.quizXp) bon.push(`+${x.quizXp} for spørsmål`);
+  $("cBonus").textContent = bon.length ? "Inkludert "+bon.join(" og ") : "";
+  const rb=$("cRuns"); rb.textContent=""; const rs=x.runs||[];
+  rb.classList.toggle("hidden", rs.length<2); $("cSpeed").classList.add("hidden");
+  if (rs.length>=2){
+    const mx=Math.max(...rs.map(r=>r.ms));
+    rs.forEach((r,i)=>{ const d=document.createElement("div"); if (i===rs.length-1) d.className="now";
+      const lab=document.createElement("span"); lab.textContent=fmtTime(r.ms); const bar=document.createElement("i"); bar.style.height=Math.max(10,Math.round(r.ms/mx*64))+"px";
+      const who=document.createElement("span"); who.textContent = i===rs.length-1 ? "i dag" : (i+1)+"."; d.append(lab,bar,who); rb.appendChild(d); });
+    if (x.pct!=null && x.pct>=5){ $("cSpeed").textContent=`${x.pct} % raskere enn sist!`; $("cSpeed").classList.remove("hidden"); }
+    else if (x.pct!=null){ $("cSpeed").textContent="Du leste teksten en gang til – godt jobbet!"; $("cSpeed").classList.remove("hidden"); }
+  }
+  $("xpGain").textContent="+0 XP";
+  confetti();
+  const timers=[];
+  // Tell opp XP
+  const t0=performance.now(), dur=900;
+  const count=t=>{ const k=Math.min(1,(t-t0)/dur); $("xpGain").textContent="+"+Math.round(x.gain*k)+" XP"; if (k<1) timers.push(requestAnimationFrame(count)); };
+  timers.push(requestAnimationFrame(count));
+  if (B.lvl===A.lvl){
+    timers.push(setTimeout(()=>{ setBar(bar, B.into/B.need*100, true); $("cInfo").textContent=`${B.into} / ${B.need} XP til nivå ${B.lvl+1}`; },450));
+  } else {
+    timers.push(setTimeout(()=>setBar(bar,100,true),450));
+    timers.push(setTimeout(()=>{
+      cheer.classList.add("levelup","bump");
+      $("cheerTitle").textContent="Nytt nivå!"; $("cheerSub").textContent=`Du er nå nivå ${B.lvl}: ${B.name}`;
+      $("cLvl").textContent="Nivå "+B.lvl; setBar(bar,0,false);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>setBar(bar, B.into/B.need*100, true)));
+      $("cInfo").textContent=`${B.into} / ${B.need} XP til nivå ${B.lvl+1}`;
+      confetti(260);
+    },1700));
+  }
+  const close=()=>{ timers.forEach(t=>{ clearTimeout(t); cancelAnimationFrame(t); }); cancelAnimationFrame(partyRaf); box.classList.add("out");
+    setTimeout(()=>{ box.classList.add("hidden"); const c=$("confetti"); c.getContext("2d").clearRect(0,0,c.width,c.height); },400);
+    clearTimeout(partyEnd); };
+  $("againBtn").onclick=e=>{ e.stopPropagation(); close(); restart(); maybeWarm(); };
+  $("doneBtn").onclick=e=>{ e.stopPropagation(); close(); show("viewHome"); if (B.lvl>A.lvl){ const bd=$("badge"); bd.classList.remove("pop"); void bd.offsetWidth; bd.classList.add("pop"); } };
+  clearTimeout(partyEnd);
+}
+function go(d){
+  closePop(); stopRead();
+  if (finished){ if (d>0) restart(); else { finished=false; cur=steps.length-1; savePos(); applyArk(); } return; }
+  if (d>0) runTick();
+  if (d>0 && cur>=steps.length-1){
+    finished=true; savePos(); applyArk(false); window.scrollTo(0,0);
+    const ms=run&&run.key===runKey()?run.ms:0, idAtEnd=currentId;
+    startQuiz(questionsFor(currentId), quizXp=>{
+      const x=awardXp(quizXp, ms); celebrate(x);
+      if (idAtEnd && lib[idAtEnd]){ const e=lib[idAtEnd]; e.reads=(+e.reads||0)+1; e.lastRead=Date.now(); saveEntry(e); }
+    });
+    return;
+  }
+  cur=Math.max(0,Math.min(steps.length-1,cur+d)); savePos(); applyArk();
+}
+// ---------- Rull for neste ----------
+// Et rolig rull nedover viser neste utvalg. Ett utvalg per bevegelse, og en kort pause før neste.
+const SCROLL_STEP_PX=70, SCROLL_PAUSE_MS=1100;
+let scrollCool=0, scrollAcc=0, touchY=null, touchFired=false;
+// Sikkerhetsmarginer:
+//  1. Bare når siden står helt nederst (= det aktive utvalget er der det skal være), med 40 px slingringsmonn.
+//  2. Aldri mens et tidligere utvalg er uthevet etter tilbakerulling.
+//  3. Bevegelsen må STARTE nederst. Et sveip som bringer deg tilbake ned, blar aldri videre.
+//  4. Siden må ha stått stille i 0,5 s før et nytt sveip teller, så fart fra forrige sveip ikke blar.
+//  5. Etter hvert steg er det 1,1 s pause.
+const SETTLE_MS=500, BOTTOM_SLACK=40;
+let lastScrollAt=0, ownScrollUntil=0, touchOk=false;
+window.addEventListener("scroll",()=>{ if (Date.now()>ownScrollUntil) lastScrollAt=Date.now(); },{passive:true});
+function atHome(){
+  const max=document.documentElement.scrollHeight-innerHeight;
+  return window.scrollY >= max-BOTTOM_SLACK && peekIdx<0;
+}
+function scrollAdvanceActive(){
+  if (!ark || finished || $("viewRead").classList.contains("hidden")) return false;
+  if (popOpen() || $("sheet").classList.contains("open") || !$("party").classList.contains("hidden") || !$("editStats").classList.contains("hidden")) return false;
+  if (!$("quiz").classList.contains("hidden") || !$("warm").classList.contains("hidden")) return false;
+  return atHome();
+}
+const settled = () => Date.now()-lastScrollAt >= SETTLE_MS;
+function tryAdvance(){
+  const now=Date.now();
+  if (now<scrollCool) return;
+  if (cur>=steps.length-1) return;   // siste steg avsluttes med knappen, ikke med rulling
+  scrollCool=now+SCROLL_PAUSE_MS; scrollAcc=0; ownScrollUntil=now+900; go(1);
+}
+window.addEventListener("wheel",e=>{
+  if (e.deltaY<=0 || !scrollAdvanceActive()) { scrollAcc=0; return; }
+  e.preventDefault();
+  if (Date.now()<scrollCool || !settled()) { scrollAcc=0; return; }
+  scrollAcc+=e.deltaY; if (scrollAcc>=SCROLL_STEP_PX) tryAdvance();
+},{passive:false});
+window.addEventListener("touchstart",e=>{
+  touchY=e.touches.length===1?e.touches[0].clientY:null; touchFired=false;
+  touchOk = touchY!=null && scrollAdvanceActive() && settled();   // vurderes én gang, når fingeren settes ned
+},{passive:true});
+window.addEventListener("touchmove",e=>{
+  if (touchY==null || !touchOk) return;
+  const dy=touchY-e.touches[0].clientY;   // positiv = finger opp = rull ned
+  if (dy<=0) return;
+  e.preventDefault();
+  if (!touchFired && dy>=SCROLL_STEP_PX){ touchFired=true; tryAdvance(); }
+},{passive:false});
+window.addEventListener("touchend",()=>{ touchY=null; touchOk=false; },{passive:true});
+
+function restart(){
+  finished=false; cur=0; savePos(); runReset();
+  if (!ark){ ark=true; store.set("ark",ark); }
+  applyArk(false); window.scrollTo(0,0); setTimeout(scrollToCur,50);
+}
+
+function renderPractice(){
+  const seen=new Set(), list=$("practiceList"); list.textContent="";
+  const order=[...text.matchAll(/\p{L}+(?:-\p{L}+)*/gu)].map(m=>m[0]);
+  for (const w of order){
+    const k=w.toLowerCase(); if (!map[k] || seen.has(k) || k.length<6) continue; seen.add(k);
+    list.appendChild(chip(w));
+  }
+  if (!seen.size){ const n=document.createElement("p"); n.className="note"; n.textContent="Ingen lange ord funnet i denne teksten."; list.appendChild(n); }
+  const sl=$("starList"); sl.textContent="";
+  for (const w of stars) sl.appendChild(chip(w, true));
+  $("starEmpty").classList.toggle("hidden", stars.length>0);
+}
+function chip(w, star){ const b=document.createElement("button"); b.className="chip"+(star?" star":""); b.textContent=w; b.addEventListener("click",()=>openWord(w,null)); return b; }
+
+function show(view){
+  for (const v of ["viewHome","viewRead","viewPractice","viewNew","viewLib","viewProfiles"]) $(v).classList.toggle("hidden", v!==view);
+  store.set("lastView",{view,at:Date.now()});
+  $("homeBtn").classList.toggle("hidden", view==="viewHome" || (view==="viewProfiles" && !unlocked));
+  if (view==="viewLib") renderLib();
+  if (view==="viewProfiles"){ profEditing=false; closePForm(); renderProfiles(); }
+  if (view==="viewPractice") { trQueue=null; trEditing=false; renderTraining(); }
+  if (view==="viewRead"){ runResume(); try{ markHeld(); }catch(e){} requestAnimationFrame(()=>positionSay(cur)); }
+  if (view==="viewHome") renderHome();
+  if (view==="viewNew"){ resetNew(); fillFolderList(); }
+  closePop(); closeSheet(); if (view!=="viewRead" && typeof stopRead==="function" && curRead) stopRead(); window.scrollTo(0,0);
+  applyArk(view==="viewRead"); fitTail();
+}
+
+function setCurrent(orig, span){
+  if (activeSpan && activeSpan!==span) activeSpan.classList.remove("on");
+  activeSpan=span||null; if (span) span.classList.add("on");
+  current={orig, info:map[orig.toLowerCase()]||null}; step=0;
+}
+function clearHL(){ if (activeSpan) activeSpan.classList.remove("on"); activeSpan=null; }
+
+// Ordkort nederst: brukes fra øvelisten og fra «Mer»
+function openWord(orig, span){ closePop(false); setCurrent(orig, span); drawSheet(); $("sheet").classList.add("open"); sheetLock(true); }
+function sheetLock(on){ document.documentElement.classList.toggle("sheetlock", on); }
+function closeSheet(){ $("sheet").classList.remove("open"); sheetLock(false); clearHL(); }
+
+// Boble over ordet: brukes mens han leser
+function openPop(orig, span){ $("sheet").classList.remove("open"); sheetLock(false); setCurrent(orig, span); if (current.info || orig.length>=6) addTrain(orig, current.info, false); $("reader").classList.add("focus"); $("pStatus").textContent=""; $("pop").classList.add("open"); drawPop(); }
+function closePop(clear=true){ $("pop").classList.remove("open"); $("reader").classList.remove("focus"); if (clear) clearHL(); }
+const popOpen = () => $("pop").classList.contains("open");
+
+function chunksNow(){
+  if (phonMode() && current.orig.replace(/[^\p{L}]/gu,"").length<=6) return graphemes(current.orig);
+  return current.info ? splitByLengths(current.orig, current.info.parts) : autoSplit(current.orig);
+}
+// Reserve for ord Claude ikke har delt opp: stamme + kjent endelse (rygg|en, stirr|et, hass|el, snork|er)
+// Vanlige småord leses best som helhet
+const AUTO_STOP=new Set(["under","etter","ingen","sammen","andre","eller","heller","hennes","deres","nesten","igjen","siden","mellom","hverandre","annen","annet","senere","tidlig","egentlig","enten","hvilken","hvilket","noen","seinere","sakte","lenger","lenge","mener"]);
+const AUTO_SUF=["ende","ning","lig","het","ene","ens","ere","est","en","er","el","et","ig"];
+function autoSplit(w){
+  const l=w.toLowerCase();
+  if (l.length<5 || !/^\p{L}+$/u.test(l) || AUTO_STOP.has(l)) return [w];
+  for (const suf of AUTO_SUF){
+    if (!l.endsWith(suf)) continue;
+    const stem=l.slice(0,-suf.length);
+    if (stem.length<3 || stem.length>7 || ![...stem].some(c=>VOW.includes(c))) continue;
+    return fixChunks([w.slice(0,stem.length), w.slice(stem.length)]);
+  }
+  return [w];
+}
+function renderChunks(el){
+  const chunks=chunksNow(); el.textContent="";
+  chunks.forEach((c,i)=>{
+    const b=document.createElement("button"); b.className="chunk"; b.textContent=c;
+    if (isAffix(c,i,chunks.length)) b.classList.add("aff");
+    if (step>0 && i>=step) b.classList.add("hide");
+    b.setAttribute("aria-label","Les biten "+c);
+    b.addEventListener("click",()=>say(soundMode() ? current.orig : c));
+    el.appendChild(b);
+  });
+  return chunks.length;
+}
+const stepLabel = n => step===0 ? "Bit for bit" : step<n ? "Neste bit →" : "Begynn på nytt";
+function hasMore(){ const i=current.info; return !!(i && ((Array.isArray(i.traps)&&i.traps.length) || i.meaning || (Array.isArray(i.syllables)&&i.syllables.length>1))); }
+
+function drawPop(){
+  const n=renderChunks($("pWord"));
+  $("pStep").classList.toggle("hidden", n<2); { const l=stepLabel(n); $("pStep").dataset.l=l; $("pStep").setAttribute("aria-label",l); }
+  $("pAsk").classList.toggle("hidden", !!current.info || !sample || current.orig.length<5);
+  $("pMore").classList.toggle("hidden", !hasMore());
+  placePop();
+}
+function placePop(){
+  if (!popOpen() || !activeSpan) return;
+  const pop=$("pop"), r=activeSpan.getBoundingClientRect(), gap=12;
+  const headH=8;
+  pop.style.left="0px"; pop.style.top="0px";
+  const w=pop.offsetWidth, h=pop.offsetHeight, vw=document.documentElement.clientWidth;
+  const above = r.top - h - gap >= headH + 4;
+  pop.classList.toggle("above", above); pop.classList.toggle("below", !above);
+  const mid=r.left + r.width/2;
+  const left=Math.max(8, Math.min(mid - w/2, vw - w - 16));
+  const top = above ? r.top - h - gap : r.bottom + gap;
+  pop.style.left=(left + window.scrollX)+"px"; pop.style.top=(top + window.scrollY)+"px";
+  $("pArrow").style.left=Math.max(14, Math.min(mid - left - 7, w - 28))+"px";
+  if (!above){ const bottom=r.bottom + gap + h; if (bottom > window.innerHeight) window.scrollBy({top: bottom - window.innerHeight + 16, behavior:"smooth"}); }
+}
+
+function advance(){
+  const n=chunksNow().length;
+  if (step===0) step=1; else if (step<n) step++; else step=1;
+  const chunks=chunksNow();
+  // Lyd for lyd: enkeltlyder leses ikke opp (stemmen ville sagt bokstavnavnet), bare hele ordet til slutt
+  if (soundMode()){ if (step>=n) say(current.orig); return; }
+  // Siste bit leses først, og deretter hele ordet
+  if (step>=n) say([chunks[n-1], current.orig]); else say(chunks[step-1]);
+}
+
+function drawSheet(){
+  const {orig, info}=current; step=0;
+  const n=renderChunks($("sWord"));
+  $("sStep").classList.toggle("hidden", n<2);
+  $("sStep").textContent = stepLabel(n);
+  const syl = info && Array.isArray(info.syllables) && info.syllables.length>1 ? info.syllables : null;
+  $("sSyl").textContent = syl ? "Stavelser: " + syl.join(" · ") : "";
+  const tl=$("sTraps"); tl.textContent="";
+  for (const t of (info && Array.isArray(info.traps) ? info.traps : [])){
+    const li=document.createElement("li"), b=document.createElement("b");
+    b.textContent=String(t.letters||""); li.appendChild(b); li.appendChild(document.createTextNode(String(t.tip||""))); tl.appendChild(li);
+  }
+  const m=$("sMean"); m.textContent = info && info.meaning ? String(info.meaning) : ""; m.classList.toggle("hidden", !(info && info.meaning));
+  $("sMeanSay").classList.toggle("hidden", !(info && info.meaning));
+  $("sAsk").classList.toggle("hidden", !!info || !sample || orig.length<5);
+  const starred = stars.some(s=>s.toLowerCase()===orig.toLowerCase());
+  $("sStar").textContent = starred ? "★ Øveord" : "☆ Øveord"; $("sStar").setAttribute("aria-pressed", String(starred));
+  $("sStatus").textContent="";
+}
+
+$("sStep").addEventListener("click",()=>{ advance(); drawSheet(); });
+$("pStep").addEventListener("click",()=>{ advance(); drawPop(); });
+$("pSay").addEventListener("click",()=>say(current.orig));
+$("pClose").addEventListener("click",()=>closePop());
+$("pMore").addEventListener("click",()=>{ const keep=activeSpan, s=step; closePop(false); $("sheet").classList.add("open"); sheetLock(true); activeSpan=keep; step=s; drawSheet(); });
+$("pAsk").addEventListener("click",()=>askWord($("pStatus"), $("pAsk")));
+// Trykk utenfor boblen lukker den, og trykket åpner ikke en ny boble
+let swallow=false;
+document.addEventListener("pointerdown",e=>{
+  swallow=false;
+  if (!popOpen() || e.target.closest("#pop")) return;
+  closePop();
+  if (e.target.closest("#reader")) swallow=true;
+}, true);
+window.addEventListener("resize",()=>placePop());
+$("sSay").addEventListener("click",()=>say(current.orig));
+$("sStar").addEventListener("click",()=>{
+  const k=current.orig.toLowerCase(), i=stars.findIndex(s=>s.toLowerCase()===k);
+  if (i>=0) stars.splice(i,1); else { stars.push(current.orig); addTrain(current.orig, current.info, true); }
+  store.set("stars",stars); drawSheet();
+  if (!$("viewPractice").classList.contains("hidden")) renderTraining();
+});
+$("closeSheet").addEventListener("click",closeSheet);
+$("sheetBg").addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); closeSheet(); });
+$("sMeanSay").addEventListener("click",()=>{ const i=current&&current.info; if (i&&i.meaning) say(current.orig+". "+String(i.meaning), .9); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closePop(); closeSheet(); } });
+
+$("reader").addEventListener("click",e=>{
+  if (swallow){ swallow=false; return; }
+  { const rb=e.target.closest(".readbtn"); if (rb){ readStep(+rb.dataset.step); return; } }
+  const s=e.target.closest(".w"); if (s) openPop(s.textContent, s);
+});
+function readStep(idx){ readRange(idx, idx); }
+function readRange(from, to){
+  const set=new Set(); for (let i=from;i<=to;i++) for (const u of (steps[i]||[])) set.add(u);
+  const segs=[...$("reader").querySelectorAll(".seg")].filter(s=>set.has(+s.dataset.u));
+  // Bygg teksten og husk hvor hvert ord starter, så ordet som leses kan markeres
+  let txt="", marks=[];
+  for (const sg of segs){
+    const walker=document.createTreeWalker(sg, NodeFilter.SHOW_TEXT);
+    let n; while ((n=walker.nextNode())){
+      const w=n.parentElement.closest(".w");
+      const piece=n.nodeValue.replace(/\s+/g," ");
+      if (w && !marks.some(m=>m.el===w)) marks.push({el:w, start:txt.length, end:txt.length+piece.length});
+      txt+=piece;
+    }
+    if (!/\s$/.test(txt)) txt+=" ";
+  }
+  txt=txt.replace(/\s+$/,"");
+  if (txt) sayTracked(txt, marks, .85);
+}
+$("reader").addEventListener("keydown",e=>{ if(e.key==="Enter"){ const s=e.target.closest(".w"); if (s) openPop(s.textContent, s); }});
+
+// ---------- Opplesing ----------
+let voiceList=[], voicePref=store.get("voice","auto");
+const isNo = v => /^(nb|no|nn)([-_]|$)/i.test(v.lang||"") || /norsk|norwegian|nora\b/i.test(v.name||"");
+function loadVoices(){ try{ voiceList=speechSynthesis.getVoices()||[]; }catch(e){ voiceList=[]; } fillVoicePicker(); }
+try{ loadVoices(); speechSynthesis.addEventListener("voiceschanged", loadVoices); }catch(e){}
+function noVoices(){
+  const rank = v => (v.localService?0:1.5) + (/enhanced|premium|forbedret|neural|natural/i.test(v.name)?0:1) + (/^nb/i.test(v.lang)?0:.5);
+  return voiceList.filter(isNo).sort((a,b)=>rank(a)-rank(b));
+}
+function pickVoice(){
+  if (voicePref==="claude") return null;
+  const list=noVoices();
+  if (voicePref!=="auto"){ const v=list.find(v=>v.name===voicePref); if (v) return v; }
+  return list[0]||null;
+}
+const hasSS = (()=>{ try{ return "speechSynthesis" in window && typeof SpeechSynthesisUtterance==="function"; }catch(e){ return false; } })();
+// Stemmene lastes etter at siden er åpnet. Vent litt på dem før vi velger, så vi ikke faller over på feil stemme.
+function waitVoices(ms=1500){
+  if (!hasSS) return Promise.resolve();
+  loadVoices(); if (voiceList.length) return Promise.resolve();
+  return new Promise(ok=>{
+    const done=()=>{ clearInterval(iv); clearTimeout(to); loadVoices(); ok(); };
+    const iv=setInterval(()=>{ loadVoices(); if (voiceList.length) done(); },100);
+    const to=setTimeout(done,ms);
+  });
+}
+// Start lastingen av stemmer med en gang siden åpnes, og vent bare én gang
+const voicesReady = waitVoices(1500);
+let voicesWaited = false;
+const rateMul = () => { const v=+store.get("rate",1); return isFinite(v) ? Math.max(.5,Math.min(1.5,v)) : 1; };
+async function say(t, rate=.8){
+  rate=Math.max(.3,Math.min(2,rate*rateMul()));
+  const list=Array.isArray(t)?t:[t]; if (typeof stopRead==="function" && curRead) stopRead(); else if (typeof hlStop==="function"){ hlToken++; hlStop(); }
+  if (voicePref!=="claude" && hasSS){
+    if (!voicesWaited){ await voicesReady; voicesWaited=true; }
+    else if (!voiceList.length) loadVoices();
+    const v=pickVoice();
+    try{
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      for (const x of list){
+        const u=new SpeechSynthesisUtterance(x); u.rate=rate;
+        if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang="nb-NO";
+        speechSynthesis.speak(u);
+      }
+      return;
+    }catch(e){}
+  }
+  if (tts){
+    for (const language of ["nb","no"]){
+      try{ await tts.speak(list.map(text=>({text,language,rate:Math.min(1.5,Math.max(.7,rate+.05))}))); return; }
+      catch(e){ if (e && ["busy","rate_limited","viewer_stopped","not_granted"].includes(e.code)) return; }
+    }
+  }
+  toast("Fant ingen norsk stemme. Se «Ny tekst» → Opplesing.");
+}
+// ---------- Opplesing med markering av ordet som leses ----------
+let hlTimers=[], hlEl=null, hlToken=0;
+function readingStep(el){ const sg=el.closest(".seg"); if (!sg) return -1; const u=+sg.dataset.u; return steps.findIndex(st=>st.includes(u)); }
+function hlSet(el){ if (hlEl) hlEl.classList.remove("speaking"); hlEl=el;
+  if (el && ark && !finished){ const i=readingStep(el); if (i>=0){ try{ setPeek(i<cur ? i : -1); }catch(e){} } }
+  if (el){ el.classList.add("speaking"); follow(el); if (curRead){ const i=curRead.marks.findIndex(m=>m.el===el); if (i>=0) curRead.idx=i; } } }
+// Følg ordet som leses: rull rolig når ordet nærmer seg kanten. Pause i 3 s hvis han selv ruller.
+let followFrom=0, userScrollAt=0;
+["wheel","touchmove"].forEach(t=>window.addEventListener(t,()=>{ userScrollAt=Date.now(); },{passive:true}));
+function follow(el){
+  if (Date.now()-userScrollAt < 3000 && userScrollAt>followFrom) return;
+  const r=el.getBoundingClientRect(), bar=$("arkbar").classList.contains("hidden")?0:$("arkbar").offsetHeight;
+  const topLim=innerHeight*0.18, botLim=innerHeight-bar-innerHeight*0.2;
+  if (r.top>=topLim && r.bottom<=botLim) return;
+  const target=window.scrollY + r.top - innerHeight*0.35;
+  ownScrollUntil=Date.now()+900;
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({top:Math.max(0,target), behavior:reduce?"auto":"smooth"});
+}
+const reading = () => !!hlEl;
+function hlStop(){ hlTimers.forEach(clearTimeout); hlTimers=[]; hlSet(null); if (!readPaused && curRead){ curRead=null; updateCtl(); } if (!curRead) refreshPeek(); }
+function refreshPeek(){ peekIdx=-2; try{ updatePeek(); }catch(e){} }
+function hlEstimate(marks, rate, token, startDelay=0){
+  // Reserve når stemmen ikke melder fra om hvert ord: anslå tiden ut fra ordlengde
+  let t=startDelay; const per = 1/(rate||1);
+  for (const m of marks){
+    const letters=m.end-m.start;
+    hlTimers.push(setTimeout(()=>{ if (token===hlToken) hlSet(m.el); }, t));
+    t += (170 + letters*62) * per;
+  }
+  hlTimers.push(setTimeout(()=>{ if (token===hlToken) hlSet(null); }, t+250));
+}
+// ---------- Pause og stopp ----------
+// Pause husker ordet som leses, og fortsetter derfra. Det virker likt på alle telefoner og med alle stemmer.
+let curRead=null, readPaused=false;
+function updateCtl(){
+  const on = !!curRead;
+  $("rctl").classList.toggle("hidden", !on); $("progWrap").classList.toggle("hidden", on);
+  $("rPause").querySelector("span").textContent = readPaused ? "Fortsett" : "Pause";
+  $("rPause").setAttribute("aria-label", readPaused ? "Fortsett opplesingen" : "Pause opplesingen");
+}
+function cancelSpeech(){ try{ if (hasSS && (speechSynthesis.speaking||speechSynthesis.pending)) speechSynthesis.cancel(); }catch(e){} try{ tts && tts.stop && tts.stop(); }catch(e){} }
+function pauseRead(){
+  if (!curRead || readPaused) return;
+  readPaused=true; hlToken++; hlTimers.forEach(clearTimeout); hlTimers=[]; cancelSpeech(); updateCtl();
+}
+function resumeRead(){
+  if (!curRead || !readPaused) return;
+  const c=curRead, i=Math.max(0,c.idx), m0=c.marks[i]; readPaused=false;
+  if (!m0){ stopRead(); return; }
+  const off=m0.start, sub=c.txt.slice(off), marks=c.marks.slice(i).map(m=>({el:m.el,start:m.start-off,end:m.end-off}));
+  sayTracked(sub, marks, c.base);
+}
+function stopRead(){ readPaused=false; curRead=null; hlToken++; cancelSpeech(); hlStop(); updateCtl(); }
+$("rPause").addEventListener("click",()=>{ if (readPaused) resumeRead(); else pauseRead(); });
+$("rStop").addEventListener("click",stopRead);
+
+async function sayTracked(txt, marks, rate=.85){
+  const base=rate;
+  rate=Math.max(.3,Math.min(2,rate*rateMul()));
+  hlStop(); const token=++hlToken; followFrom=Date.now();
+  curRead={txt, marks, base, idx:0}; readPaused=false; updateCtl();
+  if (voicePref!=="claude" && hasSS){
+    if (!voicesWaited){ await voicesReady; voicesWaited=true; }
+    const v=pickVoice();
+    try{
+      if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(txt); u.rate=rate;
+      if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang="nb-NO";
+      let gotBoundary=false, fallback=null;
+      u.onstart=()=>{ if (token!==hlToken) return; if (marks[0]) hlSet(marks[0].el); fallback=setTimeout(()=>{ if (!gotBoundary && token===hlToken){ hlEstimate(marks.slice(1), rate, token, 0); } }, 700); hlTimers.push(fallback); };
+      u.onboundary=e=>{
+        if (token!==hlToken || (e.name && e.name!=="word")) return;
+        gotBoundary=true; const ci=e.charIndex;
+        const m=marks.find(x=>ci>=x.start && ci<x.end) || marks.find(x=>x.start>=ci);
+        if (m) hlSet(m.el);
+      };
+      u.onend=u.onerror=()=>{ if (token===hlToken) hlStop(); };
+      speechSynthesis.speak(u);
+      return;
+    }catch(e){}
+  }
+  if (tts){
+    hlEstimate(marks, rate, token, 150);
+    for (const language of ["nb","no"]){
+      try{ await tts.speak(txt,{language,rate:Math.min(1.5,Math.max(.7,rate+.05))}); if (token===hlToken) hlStop(); return; }
+      catch(e){ if (e && ["busy","rate_limited","viewer_stopped","not_granted"].includes(e.code)){ if (token===hlToken) hlStop(); return; } }
+    }
+    hlStop();
+  }
+  toast("Fant ingen norsk stemme. Se «Ny tekst» → Opplesing.");
+}
+function fillVoicePicker(){
+  const sel=$("voiceSel"); if (!sel) return;
+  const list=noVoices(); sel.textContent="";
+  const add=(val,label)=>{ const o=document.createElement("option"); o.value=val; o.textContent=label; sel.appendChild(o); };
+  add("auto","Automatisk (beste norske)");
+  for (const v of list) add(v.name, v.name+" ("+v.lang+")");
+  if (tts) add("claude","Claude-stemme (ikke ekte norsk uttale)");
+  sel.value=[...sel.options].some(o=>o.value===voicePref)?voicePref:"auto";
+  const v=pickVoice(), info=$("voiceInfo");
+  if (v) info.textContent="Bruker: "+v.name+".";
+  else if (tts) info.textContent="Enheten har ingen norsk stemme tilgjengelig her, så Claude-stemmen brukes. Den kan høres engelsk ut.";
+  else info.textContent="Ingen norsk stemme funnet her.";
+  $("voiceHelp").classList.toggle("hidden", !!list.length);
+}
+
+const RULES_TAIL = `Språket er norsk bokmål.
+For hvert ord du får:
+- word: ordet nøyaktig slik det står, med små bokstaver.
+- parts: LESEBITER som barnet leser én og én, høyt. Bitene skal følge ordflyten: stamme først, endelse til slutt.
+  1. Del først sammensatte ord der delordene møtes (beste|mor|ens, kjeller|gang|en).
+  2. I hver del: hold starten av ordet samlet med vokalen OG alle konsonantene som kommer etter vokalen. Endelsen blir egen bit: hass|el, snork|er, ild|en, katt|en, skygg|ene, sikt|ig.
+  3. Del ALDRI mellom to like konsonanter. Dobbel konsonant viser at vokalen er kort, så den skal stå samlet i biten før: katt|en (ikke kat|ten), hass|el (ikke has|sel), kjell|er.
+  4. Del ALDRI inne i en bokstavgruppe som er én lyd: kj, skj, sj, tj, gj, hv, hj, ng, og tvelydene ei, øy, au, ai. ng står i slutten av biten (ung|en, kong|en).
+  5. Kjente endelser og forstavelser står som egne biter: -en, -er, -el, -et, -ene, -ens, -lig, -ig, -het, -ning, -ende; u-, be-, for-, opp-.
+  6. Ord og delord på 4 bokstaver eller færre deles ikke. Ingen bit er lengre enn 6 bokstaver. En vokal står aldri alene som egen bit, bortsett fra forstavelsen u-.
+  Bitene satt sammen MÅ bli nøyaktig ordet, bokstav for bokstav.
+  Eksempler: ilden → ild|en. snorker → snork|er. hassel → hass|el. katten → katt|en. kjellergangen → kjell|er|gang|en. bestemorens → beste|mor|ens. oppdagelsesferd → opp|dag|els|es|ferd. uhyggelig → u|hygge|lig. skyggene → skygg|ene. gjemmested → gjemme|sted. kattungen → katt|ung|en. høyloftet → høy|loft|et. storebroren → store|bror|en. forsiktig → for|sikt|ig. plutselig → plutse|lig. hemmelig → hemme|lig.
+- syllables: samme oppdeling som parts.
+- traps: lydfeller, som kj, skj, sj, hv, gj, ng, sk foran i/y/ei/øy, g/k foran i/y, stum d/g/h, -lig. Hver som {"letters":"..","tip":".."}, tip er maks 8 enkle ord. Tom liste hvis ingen.
+- meaning: hva ordet betyr, med enkle ord barnet forstår (maks 12 ord).`;
+
+async function analyze(){
+  const t=$("input").value.trim(), st=$("status");
+  if (!t){ st.textContent="Lim inn eller ta bilde av en tekst først."; return; }
+  if (t.length>6000){ st.className="status err"; st.textContent="Teksten er veldig lang. Del den opp i mindre biter (maks ca. to sider)."; return; }
+  if (!sample){ const e=newEntry(t,[]); saveEntry(e); openEntry(e.id,"viewRead"); st.className="status err"; toast("Claude er ikke tilgjengelig her, så teksten vises uten ordhjelp."); return; }
+  $("analyze").disabled=true; $("analyze").textContent="Gjør klar …"; st.className="status"; st.textContent="Claude finner og deler opp de vanskelige ordene … (tar ofte 20–40 sekunder)";
+  try{
+    const list = await analyzeText(t);
+    const e=newEntry(t,list); saveEntry(e); store.set("pos",null);
+    st.textContent=""; openEntry(e.id,"viewRead"); resetNew(); maybeWarm(); ensureQuestions(e.id);
+  }catch(e){
+    st.className="status err";
+    st.textContent = e && e.code==="rate_limited" ? "Claude trenger en pause. Prøv igjen om litt." : e && e.code==="not_granted" ? "Ordhjelp fra Claude er slått av for denne siden." : "Noe gikk galt. Prøv igjen.";
+  }finally{ $("analyze").disabled=false; $("analyze").textContent="Start lesingen"; }
+}
+async function analyzeText(t){
+    const prompt = rulesText() + `\n\nTa med ALLE ord i teksten som har 5 bokstaver eller mer, og kortere ord som har lydfeller. Ta med hvert ord bare én gang (samme bøyningsform), maks 150 ord.\nSvar KUN med JSON: {"words":[{"word":"","parts":[],"syllables":[],"traps":[],"meaning":""}]}\n\nTEKST:\n${t}`;
+    const res = await sample.json(prompt,{modelTier:"complex"});
+    return res && Array.isArray(res.words) ? res.words.filter(w=>w && typeof w.word==="string") : [];
+}
+function saveAll(){ store.set("text",text); store.set("words",words); }
+
+function markHard(){ for (const s of document.querySelectorAll("#reader .w")) s.classList.toggle("hard", !!map[s.textContent.toLowerCase()]); }
+async function askWord(statusEl, btn){
+  const w=current.orig; statusEl.textContent="Claude deler opp ordet …"; btn.disabled=true;
+  try{
+    const res = await sample.json(rulesText()+`\n\nOrdet er: ${w}\nSvar KUN med JSON: {"word":"","parts":[],"syllables":[],"traps":[],"meaning":""}`,{modelTier:"quick"});
+    if (res && typeof res.word==="string"){
+      if (res.word.toLowerCase()!==w.toLowerCase()) res.word=w.toLowerCase();
+      words.push(res); map=lex(); saveAll(); markHard();
+      if (currentId && lib[currentId]){ lib[currentId].words=words.slice(); lib[currentId].updated=Date.now(); saveEntry(lib[currentId]); }
+      if (current && current.orig===w){ current.info=map[w.toLowerCase()]; step=0; statusEl.textContent=""; if (popOpen()) drawPop(); else drawSheet(); }
+    }
+  }catch(e){ statusEl.textContent="Fikk ikke delt opp ordet. Prøv igjen."; }
+  finally{ btn.disabled=false; }
+}
+$("sAsk").addEventListener("click",()=>askWord($("sStatus"), $("sAsk")));
+
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,bad)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=bad; i.src=url; });
+    const s=Math.min(1,1800/Math.max(img.width,img.height)), c=document.createElement("canvas");
+    c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(ok,"image/jpeg",.85));
+  } finally { URL.revokeObjectURL(url); }
+}
+const OCR_TAIL = `
+Teksten brukes bare privat i en lesehjelp-app på familiens egen enhet. Appen viser teksten stort, viser én setning om gangen, deler opp lange ord og leser dem høyt. Teksten deles ikke med andre og endres ikke.
+Oppgave: Skriv av den løpende teksten i bildet ordrett, tegn for tegn, med tomme linjer mellom avsnitt. Ikke ta med sidetall, topp- og bunntekst, bildetekster til illustrasjoner, menyer eller app-elementer.
+Ikke legg til kommentarer, merknader, forklaringer eller sammendrag.
+Svar KUN med JSON: {"text":"teksten her"}. Kan du ikke skrive av teksten, svar {"text":"","reason":"kort grunn på norsk"}.`;
+function childDesc(){ const a=+profile().age||0; return a ? `et barn på ${a} år` : "et barn"; }
+function rulesText(){ const a=+profile().age||10;
+  return `Du hjelper ${childDesc()} som øver på å lese og synes lange ord er vanskelige. `+(a<=7?"Barnet er nybegynner, så forklaringene skal være ekstra enkle og korte. ":"")+RULES_TAIL; }
+function ocrPrompt(){ return `Bildet er tatt av en forelder. Det viser en side fra en bok eller et skoleark som barnet (${childDesc()}) skal lese som lekse.\n`+OCR_TAIL; }
+let lastOcrReason="";
+async function transcribe(blob){
+  lastOcrReason="";
+  let res=null;
+  try{ res=await sample.json(ocrPrompt(),{images:[blob],modelTier:"default"}); }
+  catch(e){ if (e && (e.code==="rate_limited"||e.code==="not_granted")) throw e; res=null; }
+  if (res && typeof res.text==="string"){
+    if (!res.text.trim() && typeof res.reason==="string") lastOcrReason=res.reason.slice(0,200);
+    return res.text.trim();
+  }
+  // Reserve: vanlig tekstsvar. Svar som er en merknad og ikke teksten, settes ikke inn.
+  const r=await sample(ocrPrompt().replace(/Svar KUN med JSON[\s\S]*$/,"Svar KUN med teksten."),{images:[blob],modelTier:"default"});
+  const t=(r && r.text ? r.text : "").trim();
+  if (/opphavsrett|copyright|kan ikke (gjengi|skrive av)|beklager/i.test(t.slice(0,300))){ lastOcrReason=t.slice(0,200); return ""; }
+  return t;
+}
+// ---------- Sider fra kamera / bilder ----------
+// Hver side legges i en kø og leses i bakgrunnen, så man kan ta bilde av neste side med en gang.
+let pages=[], pageBusy=false;
+function resetNew(){
+  pages.forEach(p=>URL.revokeObjectURL(p.thumb)); pages=[]; manualText=""; pagesEdited=false;
+  $("input").value=""; $("newTitle").value=""; $("newFolder").value=weekName(); $("status").textContent=""; $("status").className="status";
+  renderPages(); $("txtWrap").classList.add("hidden");
+}
+function showText(){ $("txtWrap").classList.remove("hidden"); }
+function renderPages(){
+  const box=$("pages"); box.textContent="";
+  box.classList.toggle("hidden", !pages.length);
+  pages.forEach((p,i)=>{
+    const d=document.createElement("div"); d.className="page"+(p.status==="ok"?" ok":p.status==="err"?" err":"");
+    d.style.backgroundImage='url("'+p.thumb+'")';
+    const n=document.createElement("span"); n.className="num"; n.textContent="Side "+(i+1); d.appendChild(n);
+    if (p.status!=="ok"){ const st=document.createElement("span"); st.className="st"; st.textContent= p.status==="err" ? "Ikke lest" : p.status==="read" ? "Leser …" : "Venter"; d.appendChild(st); }
+    const x=document.createElement("button"); x.className="x"; x.type="button"; x.textContent="×"; x.setAttribute("aria-label","Fjern side "+(i+1));
+    x.addEventListener("click",()=>removePage(p.id)); d.appendChild(x);
+    box.appendChild(d);
+  });
+  if (pages.length){
+    const add=document.createElement("label"); add.className="page add"; add.htmlFor="photo";
+    const b=document.createElement("b"); b.textContent="+"; add.append(b, document.createTextNode("Neste side")); box.appendChild(add);
+    box.scrollLeft=box.scrollWidth;
+  }
+  const busy=pages.some(p=>p.status==="wait"||p.status==="read");
+  $("analyze").disabled=busy; $("analyze").textContent = busy ? "Leser sidene …" : "Start lesingen";
+}
+function rebuildText(){
+  // Teksten bygges fra sidene i rekkefølge; egen innlimt tekst (manual) beholdes først
+  const parts=[]; if (manualText.trim()) parts.push(manualText.trim());
+  for (const p of pages) if (p.status==="ok" && p.text) parts.push(p.text);
+  $("input").value=parts.join("\n\n");
+}
+let manualText="";
+$("input").addEventListener("input",()=>{ if (!pages.length) manualText=$("input").value; else pagesEdited=true; });
+let pagesEdited=false;
+function removePage(id){
+  const p=pages.find(x=>x.id===id); if (!p) return;
+  pages=pages.filter(x=>x.id!==id); URL.revokeObjectURL(p.thumb);
+  if (p.status==="ok" && p.text){
+    if (pagesEdited){ const v=$("input").value; const i=v.indexOf(p.text); if (i>=0) $("input").value=(v.slice(0,i)+v.slice(i+p.text.length)).replace(/\n{3,}/g,"\n\n").trim(); }
+    else rebuildText();
+  }
+  renderPages();
+}
+async function processPages(){
+  if (pageBusy) return; pageBusy=true;
+  const st=$("status");
+  while (true){
+    const p=pages.find(x=>x.status==="wait"); if (!p) break;
+    p.status="read"; renderPages(); st.className="status"; st.textContent="Claude leser side "+(pages.indexOf(p)+1)+" …";
+    try{
+      const blob=await shrink(p.file); const t=await transcribe(blob);
+      if (!pages.includes(p)) continue;
+      if (t){ p.status="ok"; p.text=t; if (pagesEdited){ const v=$("input").value.trim(); $("input").value = v ? v+"\n\n"+t : t; } else rebuildText(); showText(); }
+      else { p.status="err"; p.reason=lastOcrReason; }
+    }catch(err){
+      p.status="err";
+      if (err && err.code==="rate_limited"){ pages.filter(x=>x.status==="wait").forEach(x=>x.status="err"); renderPages(); st.className="status err"; st.textContent="Claude trenger en pause. Fjern sidene som ikke ble lest, og prøv dem igjen om litt."; pageBusy=false; return; }
+    }
+    renderPages();
+  }
+  pageBusy=false;
+  const bad=pages.filter(x=>x.status==="err");
+  if (bad.length){ st.className="status err"; const r=bad.find(x=>x.reason); st.textContent=`${bad.length} ${bad.length===1?"side":"sider"} kunne ikke leses`+(r?` (Claude svarte: «${r.reason}»)`:"")+". Fjern siden og ta et skarpere bilde, eller lim inn teksten."; }
+  else { st.className="status"; st.textContent = pages.length ? "Ferdig lest. Ta bilde av neste side, eller trykk «Start lesingen»." : ""; }
+  renderPages();
+}
+async function onImage(e){
+  const files=[...(e.target.files||[])].sort((a,b)=>a.lastModified-b.lastModified), st=$("status"); e.target.value="";
+  if (!files.length) return;
+  if (!sample || !canImages){ st.className="status err"; st.textContent="Bilder kan ikke leses her. Kopier teksten fra bildet (Live Text på iPad, Google Lens på Android) og trykk «Lim inn»."; return; }
+  if (!pages.length) manualText=$("input").value;
+  for (const f of files) pages.push({id:"g"+Math.random().toString(36).slice(2), file:f, thumb:URL.createObjectURL(f), status:"wait", text:""});
+  renderPages(); processPages();
+}
+$("pasteBtn").addEventListener("click",()=>{ showText(); $("input").focus(); });
+$("photo").addEventListener("change",onImage);
+$("pick").addEventListener("change",onImage);
+
+$("analyze").addEventListener("click",analyze);
+$("voiceSel").addEventListener("change",e=>{ voicePref=e.target.value; store.set("voice",voicePref); fillVoicePicker(); });
+$("voiceTest").addEventListener("click",()=>say("kjellergangen"));
+$("sampleBtn").addEventListener("click",()=>{ text=SAMPLE_TEXT; words=SAMPLE_WORDS.slice(); map=lex(); currentId=null; store.set("currentId",null); saveAll(); renderReader(); renderLib(); show("viewRead"); });
+$("homeBtn").addEventListener("click",()=>{ if (unlocked) show("viewHome"); });
+$("hTrainBtn").addEventListener("click",()=>show("viewPractice"));
+$("warmOn").addEventListener("click",()=>{ store.set("warmup",true); renderHome(); });
+const fmtRate = v => v.toFixed(2).replace(/0$/,"").replace(".",",")+"×";
+$("rateSl").addEventListener("input",e=>{ const v=Math.max(.5,Math.min(1.5,+e.target.value)); store.set("rate",v); $("rateVal").textContent=fmtRate(v); });
+$("rateTry").addEventListener("click",()=>say("Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven.", .85));
+$("warmOff").addEventListener("click",()=>{ store.set("warmup",false); renderHome(); });
+$("phonOn").addEventListener("click",()=>{ store.set("phon",true); renderHome(); });
+$("phonOff").addEventListener("click",()=>{ store.set("phon",false); renderHome(); });
+$("blackOn").addEventListener("click",()=>{ store.set("black",true); renderHome(); });
+$("blackOff").addEventListener("click",()=>{ store.set("black",false); renderHome(); });
+$("libNew").addEventListener("click",()=>show("viewNew"));
+const readingVisible = () => !$("viewRead").classList.contains("hidden");
+$("smaller").addEventListener("click",()=>{ setFs(fs-2); fitTail(); if (readingVisible()) scrollToCur(); });
+$("bigger").addEventListener("click",()=>{ setFs(fs+2); fitTail(); if (readingVisible()) scrollToCur(); });
+
+$("hCont").addEventListener("click",()=>{
+  if (finished) { show("viewRead"); restart(); maybeWarm(); }
+  else { show("viewRead"); if (ark) setTimeout(scrollToCur,60); if (cur===0 && !(run && run.key===runKey() && run.ms>0)) maybeWarm(); }
+  if (currentId) ensureQuestions(currentId);
+});
+$("hLib").addEventListener("click",()=>show("viewLib"));
+let logArm=null;
+function openStats(){ logArm=null; renderStatsEditor(); $("editStats").classList.remove("hidden"); }
+function closeStats(){ $("editStats").classList.add("hidden"); renderHome(); }
+function renderStatsEditor(){
+  $("eTexts").value=prog.texts|0; $("eXp").value=prog.xp|0;
+  const box=$("eLog"); box.textContent="";
+  const list=prog.log.slice().reverse();
+  if (!list.length){ const p=document.createElement("p"); p.className="note"; p.textContent="Ingen registrerte lesinger ennå. Lesinger fra før denne oppdateringen kan justeres manuelt under."; box.appendChild(p); }
+  for (const r of list){
+    const row=document.createElement("div"); row.className="lrow";
+    const lt=document.createElement("div"); lt.className="lt"; const b=document.createElement("b"); b.textContent=r.title||"Tekst";
+    const sm=document.createElement("small"); sm.textContent=new Date(r.at).toLocaleString("nb-NO",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); lt.append(b,sm);
+    const xp=document.createElement("span"); xp.className="xp"; xp.textContent="+"+(r.gain|0)+" XP";
+    const del=document.createElement("button"); const armed=logArm===r.id; del.className=armed?"arm":""; del.textContent=armed?"Bekreft":"Fjern";
+    del.addEventListener("click",()=>{
+      if (logArm!==r.id){ logArm=r.id; renderStatsEditor(); return; }
+      prog.xp=Math.max(0,(prog.xp|0)-(r.gain|0)); prog.texts=Math.max(0,(prog.texts|0)-1); prog.log=prog.log.filter(x=>x.id!==r.id);
+      if (r.textId && lib[r.textId]){ const e=lib[r.textId]; e.reads=Math.max(0,(+e.reads||0)-1); saveEntry(e); }
+      logArm=null; saveProg(); renderStatsEditor(); toast("Lesingen er fjernet");
+    });
+    row.append(lt,xp,del); box.appendChild(row);
+  }
+}
+$("hTextsBtn").addEventListener("click",openStats);
+$("eClose").addEventListener("click",closeStats);
+$("editStats").addEventListener("click",e=>{ if (e.target===$("editStats")) closeStats(); });
+$("eSave").addEventListener("click",()=>{
+  const t=Math.max(0,parseInt($("eTexts").value,10)||0), x=Math.max(0,parseInt($("eXp").value,10)||0);
+  prog.texts=t; prog.xp=x; saveProg(); renderStatsEditor(); toast("Tallene er lagret");
+});
+document.addEventListener("keydown",e=>{ if (e.key==="Escape" && !$("editStats").classList.contains("hidden")) closeStats(); });
+$("hNew").addEventListener("click",()=>show("viewNew"));
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+$("fsBtn").classList.toggle("hidden", !fsOk);
+function fsLabel(){ const on=!!fsEl(); $("fsBtn").setAttribute("aria-label", on ? "Avslutt fullskjerm" : "Fullskjerm"); $("fsIcon").setAttribute("d", on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"); }
+$("fsBtn").addEventListener("click", async ()=>{
+  const d=document.documentElement;
+  try{
+    if (fsEl()) await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+    else await (d.requestFullscreen ? d.requestFullscreen({navigationUI:"hide"}) : d.webkitRequestFullscreen());
+  }catch(e){ toast("Fullskjerm er ikke tillatt her"); }
+});
+document.addEventListener("fullscreenchange",()=>{ fsLabel(); placePop(); });
+document.addEventListener("webkitfullscreenchange",()=>{ fsLabel(); placePop(); });
+
+$("nextBtn").addEventListener("click",()=>go(1));
+$("prevBtn").addEventListener("click",()=>go(-1));
+function setUnit(nu){ if (nu===unit) return; const u=(steps[cur]||[0])[0]; unit=nu; store.set("unit",unit); savePos(); buildSteps(); cur=Math.max(0,steps.findIndex(st=>st.includes(u))); applyArk(false); renderHome(); }
+$("stepS").addEventListener("click",()=>setUnit("s"));
+$("stepP").addEventListener("click",()=>setUnit("p"));
+$("viewHome").querySelector(".seg2").addEventListener("keydown",e=>{ if (e.key==="ArrowLeft"||e.key==="ArrowRight"){ e.preventDefault(); setUnit(unit==="s"?"p":"s"); (unit==="s"?$("stepS"):$("stepP")).focus(); } });
+document.addEventListener("keydown",e=>{
+  if (!ark || $("viewRead").classList.contains("hidden") || popOpen() || $("sheet").classList.contains("open")) return;
+  if (e.target.closest("textarea,input")) return;
+  if (e.key==="ArrowRight" || e.key===" "){ e.preventDefault(); go(1); }
+  else if (e.key==="ArrowLeft"){ e.preventDefault(); go(-1); }
+});
+
+setFs(fs); renderReader();
+
+
+// ---------- Mine tekster (bibliotek) ----------
+let lib = store.get("lib", {}) || {};
+let currentId = store.get("currentId", null);
+let texts = null, libEditing = false, editId = null, delArm = null, migrated = false;
+const openFolders = new Set();
+const writeQ = {};
+function weekName(d=new Date()){
+  const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); const day=t.getUTCDay()||7;
+  t.setUTCDate(t.getUTCDate()+4-day); const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));
+  return "Uke "+Math.ceil(((t-y0)/864e5+1)/7);
+}
+function autoTitle(t){ const w=t.replace(/\s+/g," ").trim().split(" ").slice(0,6).join(" "); return w.length<t.trim().length ? w+" …" : w; }
+function clean(id, d){
+  if (!d || typeof d.text!=="string") return null;
+  return { id, title: typeof d.title==="string"&&d.title.trim() ? d.title : autoTitle(d.text), folder: typeof d.folder==="string"&&d.folder.trim() ? d.folder : "Uten mappe",
+    text: d.text, words: Array.isArray(d.words) ? JSON.parse(JSON.stringify(d.words)) : [], created: +d.created||0, updated: +d.updated||+d.created||0, reads: +d.reads||0, lastRead: +d.lastRead||0, questions: cleanQuestions(d.questions)||null };
+}
+function newEntry(t, list){
+  const now=Date.now();
+  return { id:"t"+now.toString(36)+Math.random().toString(36).slice(2,6), title:$("newTitle").value.trim()||autoTitle(t),
+    folder:$("newFolder").value.trim()||weekName(), text:t, words:list, created:now, updated:now };
+}
+function persistLocal(){ store.set("lib", lib); }
+function queueWrite(id){
+  if (!texts) return;
+  const coll=texts, e=lib[id] ? JSON.parse(JSON.stringify(lib[id])) : null;
+  writeQ[id] = (writeQ[id]||Promise.resolve()).then(async()=>{
+    try{ if (e) await coll.doc(id).set(e); else await coll.doc(id).delete(); }
+    catch(err){ if (err && err.code==="quota_exceeded") toast("Lagringen er full. Slett noen gamle tekster."); }
+  });
+}
+function saveEntry(e){ lib[e.id]=e; persistLocal(); renderLib(); queueWrite(e.id); }
+function removeEntry(id){
+  delete lib[id]; persistLocal(); queueWrite(id);
+  if (currentId===id){ currentId=null; store.set("currentId",null); text=SAMPLE_TEXT; words=SAMPLE_WORDS.slice(); map=lex(); saveAll(); renderReader(); }
+  renderLib();
+}
+function openEntry(id, view="viewRead"){
+  const e=lib[id]; if (!e) return;
+  text=e.text; words=e.words.slice(); map=lex(); currentId=id; store.set("currentId",id); saveAll();
+  openFolders.add(e.folder); renderReader(); renderLib(); show(view);
+  if (view==="viewRead"){ ensureQuestions(id); if (cur===0 && !finished) maybeWarm(); }
+}
+function folders(){
+  const m=new Map();
+  for (const e of Object.values(lib)){ if (!m.has(e.folder)) m.set(e.folder,[]); m.get(e.folder).push(e); }
+  const arr=[...m.entries()].map(([name,list])=>({name, list:list.sort((a,b)=>b.created-a.created), last:Math.max(...list.map(x=>x.updated||x.created))}));
+  return arr.sort((a,b)=>b.last-a.last);
+}
+function fillFolderList(){ const dl=$("folderList"); dl.textContent=""; for (const f of folders()){ const o=document.createElement("option"); o.value=f.name; dl.appendChild(o); } }
+// Farger per mappe (bokomslag): bakgrunn, rygg, tekst
+const BOOK_COLORS=[["#9FE1CB","#0F6E56","#04342C"],["#CECBF6","#534AB7","#26215C"],["#FAC775","#BA7517","#412402"],["#F4C0D1","#993556","#4B1528"],["#B5D4F4","#185FA5","#042C53"],["#C0DD97","#3B6D11","#173404"],["#F5C4B3","#993C1D","#4A1B0C"]];
+function folderColor(name){ let h=0; for (const ch of String(name)) h=(h*31+ch.charCodeAt(0))>>>0; return BOOK_COLORS[h%BOOK_COLORS.length]; }
+function curProgress(){ return finished ? 100 : steps.length ? Math.round(cur/steps.length*100) : 0; }
+function renderLib(){
+  const box=$("lib"); box.textContent="";
+  const fs_=folders();
+  const addBook=()=>{ const slot=document.createElement("div"); slot.className="slot"; const b=document.createElement("button"); b.className="book add"; b.type="button";
+    const plus=document.createElement("b"); plus.textContent="+"; b.append(plus, document.createTextNode("Ny tekst")); b.addEventListener("click",()=>show("viewNew")); slot.appendChild(b); return slot; };
+  if (!fs_.length){ const sh=document.createElement("div"); sh.className="shelf"; sh.appendChild(addBook()); box.appendChild(sh); }
+  const byName=[...fs_].map(f=>f.name).sort((a,b)=>a.localeCompare(b,"nb"));
+  fs_.forEach((f,fi)=>{
+    const h=document.createElement("div"); h.className="shelfname"; const nm=document.createElement("span"); nm.textContent=f.name;
+    const c=document.createElement("span"); c.className="cnt"; c.textContent="· "+f.list.length+(f.list.length===1?" tekst":" tekster"); h.append(nm,c); box.appendChild(h);
+    let pendingForm=null;
+    const sh=document.createElement("div"); sh.className="shelf"; const [bg,sp,ink]=BOOK_COLORS[byName.indexOf(f.name)%BOOK_COLORS.length];
+    for (const e of f.list){
+      const slot=document.createElement("div"); slot.className="slot";
+      const b=document.createElement("button"); b.type="button"; b.className="book"+(e.id===currentId?" cur":"")+(libEditing&&editId===e.id?" editing":"");
+      b.style.setProperty("--bk",bg); b.style.setProperty("--bksp",sp); b.style.setProperty("--bkink",ink);
+      const t=document.createElement("span"); t.className="bt"; const tt=document.createElement("span"); tt.className="btt"; tt.textContent=e.title.replace(/\s*…$/,""); t.appendChild(tt);
+      const st=document.createElement("span"); st.className="bs";
+      let label=e.title;
+      if (e.id===currentId && !finished && curProgress()>0){
+        const rib=document.createElement("span"); rib.className="rib"; rib.setAttribute("aria-hidden","true"); b.appendChild(rib);
+        const pb=document.createElement("span"); pb.className="pbar"; const i=document.createElement("i"); i.style.width=curProgress()+"%"; pb.appendChild(i);
+        const pc=document.createElement("span"); pc.textContent=curProgress()+" %"; st.append(pb,pc); label+=", "+curProgress()+" prosent lest";
+      } else if (e.reads){
+        const sp_=document.createElement("span"); sp_.className="stamp"; sp_.textContent = "✓"+(e.reads>1?" ×"+e.reads:""); st.appendChild(sp_); label+=", lest "+e.reads+(e.reads===1?" gang":" ganger");
+      } else { const nw=document.createElement("span"); nw.className="new"; nw.textContent="Ny"; st.appendChild(nw); label+=", ikke lest ennå"; }
+      b.append(t,st); b.setAttribute("aria-label", label + (libEditing?". Trykk for å endre":""));
+      b.addEventListener("click",()=>{ if (libEditing){ editId = editId===e.id ? null : e.id; delArm=null; renderLib(); } else openEntry(e.id); });
+      slot.appendChild(b); sh.appendChild(slot);
+      if (libEditing && editId===e.id) pendingForm=editForm(e);
+    }
+    if (fi===0) sh.appendChild(addBook());
+    box.appendChild(sh);
+    if (pendingForm){ pendingForm.style.margin="16px 0 0"; box.appendChild(pendingForm); }
+  });
+  $("libSync").textContent = texts ? "Lagres på kontoen din og synkroniseres mellom enhetene." : "Lagres bare på denne enheten.";
+}
+function editForm(e){
+  const f=document.createElement("div"); f.className="ledit";
+  const ti=document.createElement("input"); ti.value=e.title; ti.setAttribute("aria-label","Tittel");
+  const fo=document.createElement("input"); fo.value=e.folder; fo.setAttribute("aria-label","Mappe"); fo.setAttribute("list","folderList");
+  const row=document.createElement("div"); row.className="row";
+  const ok=document.createElement("button"); ok.className="btn"; ok.textContent="Lagre";
+  const del=document.createElement("button"); del.className="btn "+(delArm===e.id?"danger":"ghost"); del.textContent = delArm===e.id ? "Trykk igjen for å slette" : "Slett";
+  ok.addEventListener("click",()=>{ e.title=ti.value.trim()||e.title; e.folder=fo.value.trim()||e.folder; e.updated=Date.now(); openFolders.add(e.folder); editId=null; saveEntry(e); });
+  del.addEventListener("click",()=>{ if (delArm===e.id){ delArm=null; editId=null; removeEntry(e.id); toast("Teksten er slettet"); } else { delArm=e.id; renderLib(); } });
+  const re_=document.createElement("button"); re_.className="btn ghost"; re_.textContent="Del opp ordene på nytt";
+  re_.addEventListener("click", async ()=>{
+    if (!sample){ toast("Claude er ikke tilgjengelig her"); return; }
+    re_.disabled=true; re_.textContent="Claude deler opp …";
+    try{ const list=await analyzeText(e.text); e.words=list; e.updated=Date.now(); saveEntry(e);
+      if (currentId===e.id){ words=list.slice(); map=lex(); saveAll(); markHard(); }
+      toast(list.length+" ord er delt opp på nytt"); }
+    catch(err){ toast("Fikk ikke delt opp ordene. Prøv igjen."); }
+    finally{ re_.disabled=false; re_.textContent="Del opp ordene på nytt"; }
+  });
+  row.append(ok,del); f.append(ti,fo,row,re_); fillFolderList();
+  return f;
+}
+$("libEdit").addEventListener("click",()=>{ libEditing=!libEditing; editId=null; delArm=null; $("libEdit").setAttribute("aria-pressed",String(libEditing)); $("libEdit").textContent=libEditing?"Ferdig":"Rediger"; renderLib(); });
+
+// Teksten fra før biblioteket fantes blir første oppføring
+if (!Object.keys(lib).length && text!==SAMPLE_TEXT && !currentId){
+  const now=Date.now(); const e={id:"t"+now.toString(36), title:autoTitle(text), folder:weekName(), text, words:words.slice(), created:now, updated:now};
+  lib[e.id]=e; currentId=e.id; store.set("currentId",currentId); persistLocal();
+}
+if (currentId && !lib[currentId]) currentId=null;
+renderLib();
+
+async function startDb(){
+  let db=null, user=null, uid=null;
+  try{ db = await window.claude?.use("db"); user = await window.claude?.use("user"); uid = user ? await user.id() : null; }catch(e){}
+  if (!db || !uid) { renderLib(); return; }
+  dbRef=db; uidRef=uid;
+  try{
+    const pd=db.doc("data/users/"+uid+"/profiles");
+    pd.onSnapshot(snap=>{
+      const d=snap.exists?snap.data():null, rup=d&&+d.updated||0;
+      if (d && Array.isArray(d.list) && d.list.length && rup>(profiles.updated||0)){
+        const list=d.list.filter(p=>p&&typeof p.id==="string"&&typeof p.lib==="string"&&typeof p.prog==="string").map(p=>({id:p.id,name:String(p.name||"").slice(0,24),age:+p.age||0,color:typeof p.color==="string"&&/^#[0-9a-f]{6}$/i.test(p.color)?p.color:AV_COLORS[0],lib:p.lib,prog:p.prog,photo:typeof p.photo==="string"&&p.photo.length<200000&&PHOTO_RE.test(p.photo)?p.photo:"",pin:typeof p.pin==="string"&&/^[0-9a-f]{6,64}$/.test(p.pin)?p.pin:""}));
+        if (list.length){ profiles={updated:rup,list,parentPin:typeof d.parentPin==="string"&&/^[0-9a-f]{6,64}$/.test(d.parentPin)?d.parentPin:(profiles.parentPin||"")}; store.set("profiles",profiles);
+          if (!list.some(p=>p.id===activePid)) switchProfile(list[0].id); else { renderHome(); if (!$("viewProfiles").classList.contains("hidden")) renderProfiles(); } }
+      }
+      if (!profDoc){ profDoc=pd; if (!snap.metadata.fromCache && (profiles.updated||0)>rup) saveProfiles(); }
+    },()=>{});
+  }catch(e){}
+  subscribeProfile();
+}
+function subscribeProfile(){
+  unsubs.forEach(u=>{ try{u();}catch(e){} }); unsubs=[]; texts=null; progDoc=null; migrated=false;
+  if (!dbRef || !uidRef){ renderLib(); return; }
+  const P=profile(), pidAtStart=activePid;
+  let tc; try{ tc = dbRef.doc("data/users/"+uidRef+"/"+P.lib).collection("texts"); }catch(e){ renderLib(); return; }
+  texts=tc;
+  try{
+    const pd=dbRef.doc("data/users/"+uidRef+"/"+P.prog);
+    unsubs.push(pd.onSnapshot(snap=>{
+      if (activePid!==pidAtStart) return;
+      const d=snap.exists ? snap.data() : null, rup = d && +d.updated || 0;
+      if (d && rup>(prog.updated||0)){
+        prog={xp:Math.max(0,+d.xp||0), texts:Math.max(0,+d.texts||0), updated:rup, log:Array.isArray(d.log)?JSON.parse(JSON.stringify(d.log)).filter(x=>x&&typeof x.title==="string"):[],
+          train:cleanTrain(d.train), runs:cleanRuns(d.runs)};
+        store.set("prog",prog); renderLevel(); try{ markHeld(); }catch(e){}
+      }
+      if (!progDoc){ progDoc=pd; if (!snap.metadata.fromCache && (prog.updated||0)>rup && (prog.xp||prog.texts)) saveProg(); }
+    }, ()=>{}));
+  }catch(e){}
+  const timer=setTimeout(()=>{ $("libSync").textContent="Får ikke kontakt med lagringen ennå. Viser tekster fra denne enheten."; },10000);
+  unsubs.push(()=>clearTimeout(timer));
+  unsubs.push(tc.onSnapshot(snap=>{
+    if (activePid!==pidAtStart) return;
+    const remote={};
+    for (const d of snap.docs){ const e=clean(d.id, d.data()); if (e) remote[d.id]=e; }
+    if (!snap.metadata.fromCache){
+      clearTimeout(timer);
+      if (!migrated){ migrated=true; for (const id of Object.keys(lib)) if (!remote[id]){ remote[id]=lib[id]; queueWrite(id); } }
+    } else { for (const id of Object.keys(lib)) if (!remote[id]) remote[id]=lib[id]; }
+    lib=remote; persistLocal();
+    if (currentId && lib[currentId]){
+      const e=lib[currentId];
+      if (e.words.length!==words.length){ words=e.words.slice(); map=lex(); saveAll(); markHard(); }
+    }
+    renderLib(); if (!$("viewHome").classList.contains("hidden")) renderHome();
+  }, err=>{ clearTimeout(timer); if (activePid===pidAtStart){ texts=null; renderLib(); } }));
+}
+
+
+// =====================================================================
+// Pedagogiske tiltak
+// =====================================================================
+const AFFIX_PRE=new Set(["for","be","u","opp","ut","inn","av","over","under","mis","sam","gjen","til","fra","an","ur"]);
+const AFFIX_SUF=new Set(["lig","ene","het","ning","ende","en","et","er","ere","est","ste","ig","isk","else","heten","lige","inger","ing","dom","skap","bar","som","aktig"]);
+function isAffix(c,i,n){ if (n<2) return false; const l=c.toLowerCase(); return (i===0 && AFFIX_PRE.has(l)) || (i===n-1 && AFFIX_SUF.has(l)); }
+function blackOn(){ try{ return store.get("black", false) === true; }catch(e){ return false; } }
+function applyBlack(){
+  const on=blackOn(), root=document.documentElement;
+  if (on) root.setAttribute("data-black",""); else root.removeAttribute("data-black");
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
+    if (!m.dataset.orig) m.dataset.orig=m.content;
+    m.content = on ? "#000000" : m.dataset.orig;
+  });
+}
+try{ applyBlack(); }catch(e){}
+const warmOn = () => store.get("warmup", true) !== false;
+const phonMode = () => { const v=store.get("phon", null); return v===null ? (+profile().age>0 && +profile().age<=7) : !!v; };
+const soundMode = () => phonMode() && current && current.orig.replace(/[^\p{L}]/gu,"").length<=6 && chunksNow().length>1;
+// Lyd for lyd: bokstavgrupper som er én lyd holdes samlet, og dobbel konsonant er én lyd
+const GRAPH=["skj","kj","sj","tj","gj","hv","hj","ng","ei","øy","au","ai"];
+function graphemes(w){
+  const out=[]; let i=0; const l=w.toLowerCase();
+  while (i<w.length){
+    let g=GRAPH.find(x=>l.startsWith(x,i));
+    if (!g && i+1<w.length && l[i]===l[i+1] && !"aeiouyæøå".includes(l[i]) && /\p{L}/u.test(l[i])) g=l.slice(i,i+2);
+    const len=g?g.length:1; out.push(w.slice(i,i+len)); i+=len;
+  }
+  return out;
+}
+
+// ---------- Lesetid ----------
+let run = store.get("run", null);
+const runKey = () => (currentId||"sample")+":"+textKey();
+function runResume(){ if (run && run.key===runKey()){ run.last=Date.now(); store.set("run",run); } }
+function runTick(){ const now=Date.now(); if (!run || run.key!==runKey()) run={key:runKey(), ms:0, last:now}; run.ms += Math.min(Math.max(0, now-(run.last||now)), 60000); run.last=now; store.set("run",run); }
+function runReset(){ run={key:runKey(), ms:0, last:Date.now()}; store.set("run",run); }
+function fmtTime(ms){ const s=Math.round(ms/1000); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+
+// ---------- Oppvarming ----------
+let warmList=[], warmIdx=0;
+function warmWords(){
+  const order=[...text.matchAll(/\p{L}+(?:-\p{L}+)*/gu)].map(m=>m[0]), seen=new Set(), cand=[];
+  order.forEach((w,pos)=>{ const k=w.toLowerCase(), info=map[k]; if (!info || seen.has(k)) return; seen.add(k);
+    const n=splitByLengths(w, info.parts).length; if (n>=2) cand.push({w, info, pos, score:w.length+n*2}); });
+  return cand.sort((a,b)=>b.score-a.score).slice(0,4).sort((a,b)=>a.pos-b.pos);
+}
+function cleanTrain(t){
+  const out={}; if (!t || typeof t!=="object") return out;
+  for (const [k,v] of Object.entries(t)){ if (!v || typeof v.w!=="string") continue;
+    out[k.slice(0,40)]={w:v.w.slice(0,40), parts:Array.isArray(v.parts)?v.parts.filter(p=>typeof p==="string").slice(0,12):[], meaning:typeof v.meaning==="string"?v.meaning.slice(0,200):"", box:Math.max(1,Math.min(5,+v.box||1)), due:+v.due||0, added:+v.added||0, ...(v.held===true?{held:true}:{})}; }
+  return out;
+}
+function cleanRuns(r){
+  const out={}; if (!r || typeof r!=="object") return out;
+  for (const [k,v] of Object.entries(r)) if (Array.isArray(v)) out[k.slice(0,60)]=v.filter(x=>x&&+x.ms>0).slice(-5).map(x=>({at:+x.at||0, ms:+x.ms}));
+  return out;
+}
+function maybeWarm(){
+  if (!warmOn()) return;
+  warmList=warmWords(); if (!warmList.length) return;
+  warmIdx=0; step=0; $("warm").classList.remove("hidden"); drawWarm();
+}
+function drawWarm(){
+  const it=warmList[warmIdx]; current={orig:it.w, info:it.info};
+  $("wCount").textContent=`Oppvarming · ord ${warmIdx+1} av ${warmList.length}`;
+  const n=renderChunks($("wWord"));
+  $("wStep").classList.toggle("hidden", n<2); $("wStep").textContent=stepLabel(n);
+  $("wNext").textContent = warmIdx<warmList.length-1 ? "Neste ord" : "Start lesingen";
+}
+function closeWarm(){ $("warm").classList.add("hidden"); current=null; step=0; runResume(); }
+$("wStep").addEventListener("click",()=>{ advance(); drawWarm(); });
+$("wSay").addEventListener("click",()=>say(warmList[warmIdx].w));
+$("wNext").addEventListener("click",()=>{ if (warmIdx<warmList.length-1){ warmIdx++; step=0; drawWarm(); } else closeWarm(); });
+$("wSkip").addEventListener("click",closeWarm);
+
+// ---------- Spørsmål etter teksten ----------
+const SAMPLE_QUESTIONS=[
+  {q:"Hvor skulle Elias og storebroren på oppdagelsesferd?", options:["I låven bak bestemorens hus","I skogen","På skolen"], answer:0, hint:"Se i den første setningen."},
+  {q:"Hva hørte de oppe på høyloftet?", options:["Musikk","En merkelig lyd","Regn på taket"], answer:1, hint:"Se etter ordet «høyloftet»."},
+  {q:"Hva kom ut av skyggene?", options:["En hund","En ugle","En kattunge"], answer:2, hint:"Se i slutten av teksten."}
+];
+function cleanQuestions(arr){
+  if (!Array.isArray(arr)) return null;
+  const out=arr.filter(x=>x && typeof x.q==="string" && Array.isArray(x.options) && x.options.length>=2 && x.options.length<=4 && x.options.every(o=>typeof o==="string") && Number.isInteger(+x.answer) && +x.answer>=0 && +x.answer<x.options.length)
+    .slice(0,3).map(x=>({q:x.q.slice(0,200), options:x.options.map(o=>o.slice(0,120)), answer:+x.answer, hint:typeof x.hint==="string"?x.hint.slice(0,160):""}));
+  return out.length ? out : null;
+}
+function questionsFor(id){ if (!id) return text===SAMPLE_TEXT ? SAMPLE_QUESTIONS : null; const e=lib[id]; return e && cleanQuestions(e.questions); }
+const qPending=new Set();
+async function ensureQuestions(id){
+  const e=lib[id]; if (!e || cleanQuestions(e.questions) || !sample || qPending.has(id)) return;
+  qPending.add(id);
+  try{
+    const res=await sample.json(`Du lager forståelsesspørsmål til en tekst som ${childDesc()} har lest. Språket er norsk bokmål.
+Lag 3 korte, enkle spørsmål om det som faktisk står i teksten. Hvert spørsmål har 3 svaralternativer der bare ett er riktig. Svaret må finnes i teksten. Bruk enkle ord.
+hint: en kort setning som forteller hvor i teksten svaret står, uten å avsløre det.
+Svar KUN med JSON: {"questions":[{"q":"","options":["","",""],"answer":0,"hint":""}]}
+
+TEKST:
+${e.text.slice(0,6000)}`,{modelTier:"default"});
+    const qs=cleanQuestions(res && res.questions);
+    if (qs && lib[id]){ lib[id].questions=qs; lib[id].updated=Date.now(); saveEntry(lib[id]); }
+  }catch(err){}
+  finally{ qPending.delete(id); }
+}
+let quiz=null;
+function startQuiz(qs, done){
+  if (!qs || !qs.length){ done(0); return; }
+  quiz={qs, i:0, xp:0, tries:0, done, answered:false};
+  $("quiz").classList.remove("hidden"); drawQuiz();
+}
+function drawQuiz(){
+  const q=quiz.qs[quiz.i]; quiz.tries=0; quiz.answered=false;
+  $("qCount").textContent=`Spørsmål ${quiz.i+1} av ${quiz.qs.length}`; $("qText").textContent=q.q; $("qFb").textContent=""; $("qNext").classList.add("hidden");
+  const box=$("qOpts"); box.textContent="";
+  q.options.forEach((o,k)=>{ const b=document.createElement("button"); b.type="button"; b.textContent=o;
+    b.addEventListener("click",()=>{
+      if (quiz.answered || b.classList.contains("no")) return;
+      if (k===q.answer){ b.classList.add("ok"); quiz.answered=true; const g=quiz.tries===0?5:2; quiz.xp+=g; $("qFb").textContent=`Riktig! +${g} XP`; $("qFb").style.color="#1D9E75";
+        $("qNext").textContent = quiz.i<quiz.qs.length-1 ? "Neste spørsmål" : "Ferdig"; $("qNext").classList.remove("hidden"); }
+      else { b.classList.add("no"); quiz.tries++; $("qFb").textContent = q.hint ? "Ikke helt. Hint: "+q.hint : "Ikke helt. Prøv et annet svar."; $("qFb").style.color=""; }
+    }); box.appendChild(b); });
+}
+function endQuiz(){ const q=quiz; $("quiz").classList.add("hidden"); quiz=null; q.done(q.xp); }
+$("qNext").addEventListener("click",()=>{ if (quiz.i<quiz.qs.length-1){ quiz.i++; drawQuiz(); } else endQuiz(); });
+$("qSkip").addEventListener("click",endQuiz);
+$("qSay").addEventListener("click",()=>{ const q=quiz&&quiz.qs[quiz.i]; if (q) say([q.q, ...q.options.map((o,k)=>(k+1)+". "+o)], .9); });
+
+// ---------- Ordtrening med repetisjon ----------
+const BOX_DAYS=[0,1,3,7,14];   // boks 1–4; boks 5 = kan ordet
+const dayStart = () => { const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); };
+function trainMap(){ if (!prog.train || typeof prog.train!=="object") prog.train={}; return prog.train; }
+const trKey = w => String(w).replace(/[^\p{L}-]/gu,"").toLowerCase();
+function addTrain(word, info, now, held){
+  const w=String(word).replace(/[^\p{L}-]/gu,""); if (w.length<2) return;
+  const t=trainMap(), k=w.toLowerCase(), due = now ? Date.now() : dayStart()+864e5;
+  const parts = info && Array.isArray(info.parts) ? info.parts.slice(0,12) : [], meaning = info && typeof info.meaning==="string" ? info.meaning.slice(0,200) : "";
+  if (!t[k]) t[k]={w, parts, meaning, box:1, due, added:Date.now()};
+  if (held) t[k].held=true;
+  else { if (t[k].box>=5 || now){ t[k].box=1; t[k].due=Math.min(t[k].due,due); } if (!t[k].parts.length && parts.length) t[k].parts=parts; if (!t[k].meaning && meaning) t[k].meaning=meaning; }
+  saveProg();
+}
+function removeTrain(word){
+  const k=trKey(word), t=trainMap(); if (!t[k]) return false;
+  delete t[k]; if (trQueue){ const i=trQueue.findIndex(x=>trKey(x.w)===k); if (i>=trIdx) trQueue.splice(i,1); }
+  saveProg(); markHeld(); return true;
+}
+function markHeld(){
+  const t=trainMap();
+  document.querySelectorAll("#reader .w").forEach(el=>{ const it=t[trKey(el.textContent)]; el.classList.toggle("mark", !!(it && it.held)); });
+}
+function trainDue(){ const now=Date.now(); return Object.values(trainMap()).filter(x=>x.box<5 && x.due<=now); }
+let trQueue=null, trIdx=0, trKnown=0, trShown=false, trEditing=false;
+function renderTraining(){
+  if (!trQueue){ trQueue=trainDue().sort((a,b)=>a.due-b.due).slice(0,8); trIdx=0; trKnown=0; }
+  const left=trQueue.length-trIdx;
+  $("trCount").textContent = trQueue.length ? `${Math.min(trIdx+1,trQueue.length)} av ${trQueue.length}` : "";
+  const has = left>0;
+  $("trCard").classList.toggle("hidden", !has); $("trDone").classList.toggle("hidden", has);
+  if (has){
+    const it=trQueue[trIdx]; trShown=false; step=0;
+    current={orig:it.w, info:it.parts.length?{parts:it.parts, meaning:it.meaning}:null};
+    $("trWord").textContent=it.w; $("trChunks").classList.add("hidden"); $("trMean").classList.add("hidden");
+    $("trShow").classList.toggle("hidden", chunksNow().length<2); $("trShow").textContent="Vis bitene";
+  } else {
+    $("trDoneT").textContent = trQueue.length ? "Ferdig for i dag!" : "Ingen ord å øve på i dag";
+    $("trDoneS").textContent = trQueue.length ? `Du kunne ${trKnown} av ${trQueue.length} ord.`+(trKnown?` +${trKnown} XP`:"") : "Ordene du trykker på mens du leser, kommer hit etter en dag.";
+  }
+  const all=Object.values(trainMap()).sort((a,b)=>a.w.localeCompare(b.w,"nb")), box=$("trAll"); box.textContent="";
+  $("trEmpty").classList.toggle("hidden", all.length>0);
+  for (const it of all){ const b=document.createElement("button"); b.className="chip"; b.textContent=it.w;
+    const bx=document.createElement("span"); bx.className="bx"; bx.textContent = it.box>=5 ? "✓" : "●".repeat(it.box)+"○".repeat(4-it.box); b.appendChild(bx);
+    if (trEditing){ b.classList.add("del"); b.setAttribute("aria-label","Fjern "+it.w); const x=document.createElement("span"); x.className="dx"; x.setAttribute("aria-hidden","true"); x.textContent="×"; b.appendChild(x);
+      b.addEventListener("click",()=>{ removeTrain(it.w); renderTraining(); }); }
+    else b.addEventListener("click",()=>openWord(it.w,null));
+    box.appendChild(b); }
+  $("trEdit").classList.toggle("hidden", !all.length && !trEditing);
+  if (!all.length && trEditing) trEditing=false;
+  $("trEdit").textContent = trEditing ? "Ferdig" : "Fjern ord"; $("trEdit").setAttribute("aria-pressed", String(trEditing));
+}
+function trAnswer(knew){
+  const it=trQueue[trIdx], t=trainMap()[it.w.toLowerCase()];
+  if (t){ if (knew){ t.box=Math.min(5,t.box+1); t.due = t.box>=5 ? 0 : dayStart()+BOX_DAYS[t.box]*864e5; } else { t.box=1; t.due=dayStart()+864e5; } }
+  if (knew){ trKnown++; prog.xp=(prog.xp|0)+1; }
+  saveProg(); trIdx++; renderTraining();
+}
+$("trShow").addEventListener("click",()=>{
+  const el=$("trChunks");
+  if (!trShown){ trShown=true; step=0; el.classList.remove("hidden"); renderChunks(el); $("trShow").textContent="Bit for bit"; const m=current.info&&current.info.meaning; if (m){ $("trMean").textContent=m; $("trMean").classList.remove("hidden"); } }
+  else { advance(); renderChunks(el); $("trShow").textContent=stepLabel(chunksNow().length); }
+});
+$("trSay").addEventListener("click",()=>{ if (current) say(current.orig); });
+$("trKnew").addEventListener("click",()=>trAnswer(true));
+$("trEdit").addEventListener("click",()=>{ trEditing=!trEditing; renderTraining(); });
+$("trMore").addEventListener("click",()=>trAnswer(false));
+
+// ---------- «Les for en voksen»: hold fingeren på et ord han strevde med ----------
+let lpTimer=null, lpStart=null;
+$("reader").addEventListener("pointerdown",e=>{
+  const w=e.target.closest(".w"); if (!w) return;
+  lpStart={x:e.clientX,y:e.clientY};
+  clearTimeout(lpTimer); lpTimer=setTimeout(()=>{
+    lpTimer=null; swallow=true;
+    const word=w.textContent.replace(/[^\p{L}-]/gu,""), it=trainMap()[trKey(word)];
+    if (w.classList.contains("mark") || (it && it.held)){ removeTrain(word); toast("«"+word+"» er fjernet fra ordtreningen"); }
+    else { addTrain(word, map[word.toLowerCase()]||null, true, true); markHeld(); toast("«"+word+"» er lagt i ordtreningen"); }
+    try{ navigator.vibrate && navigator.vibrate(30); }catch(err){}
+  },550);
+});
+const lpCancel=e=>{ if (lpTimer && (e.type!=="pointermove" || Math.hypot(e.clientX-lpStart.x,e.clientY-lpStart.y)>10)){ clearTimeout(lpTimer); lpTimer=null; } };
+["pointerup","pointercancel","pointermove","scroll"].forEach(t=>$("reader").addEventListener(t,lpCancel,{passive:true}));
+$("reader").addEventListener("contextmenu",e=>e.preventDefault());
+
+// ---------- Profilvalg ----------
+let profEditing=false, pEditId=null, pDelArm=false, profDoc=null, unsubs=[], dbRef=null, uidRef=null;
+function progOf(pid){ const p=store.get("prog",{xp:0},pid)||{xp:0}; return +p.xp||0; }
+const PHOTO_RE=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+function setAv(el, p, photo){
+  const ph = photo!==undefined ? photo : p&&p.photo;
+  el.style.background=(p&&p.color)||AV_COLORS[0];
+  if (ph && PHOTO_RE.test(ph)){ el.classList.add("photo"); el.style.backgroundImage='url("'+ph+'")'; el.textContent=(p&&p.name||"?").slice(0,1).toUpperCase(); }
+  else { el.classList.remove("photo"); el.style.backgroundImage=""; el.textContent=(p&&p.name||"?").slice(0,1).toUpperCase(); }
+}
+function renderProfiles(){
+  const box=$("plist"); box.textContent="";
+  for (const p of profiles.list){
+    const b=document.createElement("button"); b.className="pcard";
+    const av=document.createElement("span"); av.className="av big"; setAv(av,p);
+    const nm=document.createElement("b"); nm.textContent=p.name||"Uten navn";
+    b.append(av,nm);
+    if (profEditing){ const sm=document.createElement("small"); sm.textContent=p.pin?"Trykk for å endre":"Mangler PIN"; if (!p.pin) sm.className="warn"; b.appendChild(sm); }
+    b.addEventListener("click",()=>onPickProfile(p));
+    box.appendChild(b);
+  }
+  $("pAdd").classList.toggle("hidden", !profEditing || !$("pform").classList.contains("hidden"));
+  $("profEdit").textContent = profEditing ? "Ferdig" : "Rediger";
+  $("homeBtn").classList.toggle("hidden", !unlocked);
+  $("pNote").textContent = profEditing ? "Barna bytter profil med sin egen PIN. Forelder-PIN trengs for å redigere." : "";
+}
+function openPForm(pid){
+  pEditId=pid||null; pDelArm=false; $("pErr").textContent="";
+  const p=pid?profiles.list.find(x=>x.id===pid):null;
+  $("pName").value=p?p.name:""; $("pAge").value=p&&p.age?p.age:""; $("pPin").value="";
+  formPhoto = p ? (p.photo||"") : ""; setAv($("pAvPrev"), p||{name:"?",color:AV_COLORS[profiles.list.length%AV_COLORS.length]}, formPhoto); $("pPhotoDel").classList.toggle("hidden", !formPhoto);
+  $("pPinLbl").textContent = p&&p.pin ? "Ny PIN-kode (la stå tom for å beholde)" : "PIN-kode (4 siffer)";
+  $("pDel").classList.toggle("hidden", !p || profiles.list.length<2); $("pDel").textContent="Slett profil"; $("pDel").className="btn ghost"+((!p||profiles.list.length<2)?" hidden":"");
+  $("pform").classList.remove("hidden"); $("pAdd").classList.add("hidden"); setTimeout(()=>$("pName").focus(),50);
+}
+function closePForm(){ cropClose(); $("pform").classList.add("hidden"); $("pAdd").classList.toggle("hidden", !profEditing); pEditId=null; }
+function saveProfiles(){ profiles.updated=Date.now(); store.set("profiles",profiles); if (profDoc) profDoc.set(JSON.parse(JSON.stringify(profiles))).catch(()=>{}); }
+$("pAdd").addEventListener("click",()=>openPForm(null));
+$("pCancel").addEventListener("click",closePForm);
+$("profEdit").addEventListener("click",()=>{
+  const toggle=()=>{ profEditing=!profEditing; $("profEdit").setAttribute("aria-pressed",String(profEditing)); closePForm(); renderProfiles(); };
+  if (profEditing) toggle(); else requireParent(toggle);
+});
+$("pSave").addEventListener("click", async ()=>{
+  const name=$("pName").value.trim().slice(0,24), age=Math.max(0,Math.min(18,parseInt($("pAge").value,10)||0)), pin=$("pPin").value.trim();
+  if (!name){ $("pErr").textContent="Skriv inn et navn."; return; }
+  if (pin && !/^\d{4}$/.test(pin)){ $("pErr").textContent="PIN-koden må være 4 siffer."; return; }
+  const existing = pEditId ? profiles.list.find(x=>x.id===pEditId) : null;
+  if (!existing && !pin){ $("pErr").textContent="Velg en PIN-kode på 4 siffer."; return; }
+  if (existing){ existing.name=name; existing.age=age; existing.photo=formPhoto||""; if (pin) existing.pin=await hashPin(existing.id,pin); }
+  else {
+    const id="p"+Date.now().toString(36);
+    profiles.list.push({id, name, age, color:AV_COLORS[profiles.list.length%AV_COLORS.length], lib:"lib_"+id, prog:"progress_"+id, photo:formPhoto||"", pin:await hashPin(id,pin)});
+    if (age && age<=7) store.set("fs",30,id);
+  }
+  saveProfiles(); closePForm(); renderProfiles(); renderHome();
+});
+let formPhoto="";
+// ---------- Beskjæring av profilbilde ----------
+const CV=240; let crop=null;
+function cropRender(){
+  const c=crop, img=$("cropImg"); const sc=c.base*c.zoom, w=c.w*sc, h=c.h*sc;
+  c.tx=Math.min(0,Math.max(CV-w,c.tx)); c.ty=Math.min(0,Math.max(CV-h,c.ty));
+  img.style.width=c.w+"px"; img.style.height=c.h+"px"; img.style.transform=`translate(${c.tx}px,${c.ty}px) scale(${sc})`;
+  $("cropZoom").value=c.zoom;
+}
+function cropZoomTo(z, cx=CV/2, cy=CV/2){
+  const c=crop, old=c.base*c.zoom; c.zoom=Math.max(1,Math.min(4,z)); const nw=c.base*c.zoom;
+  c.tx=cx-(cx-c.tx)*nw/old; c.ty=cy-(cy-c.ty)*nw/old; cropRender();
+}
+$("pPhoto").addEventListener("change", async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=""; if (!f) return;
+  try{
+    if (crop && crop.url) URL.revokeObjectURL(crop.url);
+    const url=URL.createObjectURL(f), img=$("cropImg");
+    await new Promise((ok,bad)=>{ img.onload=ok; img.onerror=bad; img.src=url; });
+    const w=img.naturalWidth, h=img.naturalHeight, base=CV/Math.min(w,h);
+    crop={url,w,h,base,zoom:1,tx:(CV-w*base)/2,ty:(CV-h*base)/2,ptr:new Map(),pinch:null};
+    $("cropper").classList.remove("hidden"); cropRender(); $("cropView").scrollIntoView({block:"center",behavior:"smooth"});
+  }catch(err){ $("pErr").textContent="Klarte ikke å lese bildet."; }
+});
+$("cropZoom").addEventListener("input",e=>{ if (crop) cropZoomTo(+e.target.value); });
+const cv=$("cropView");
+cv.addEventListener("pointerdown",e=>{ if (!crop) return; cv.setPointerCapture(e.pointerId); crop.ptr.set(e.pointerId,{x:e.clientX,y:e.clientY}); crop.pinch=null; });
+cv.addEventListener("pointermove",e=>{
+  if (!crop || !crop.ptr.has(e.pointerId)) return;
+  const prev=crop.ptr.get(e.pointerId), now={x:e.clientX,y:e.clientY}; crop.ptr.set(e.pointerId,now);
+  if (crop.ptr.size===1){ crop.tx+=now.x-prev.x; crop.ty+=now.y-prev.y; cropRender(); return; }
+  const [a,b]=[...crop.ptr.values()], r=cv.getBoundingClientRect();
+  const dist=Math.hypot(a.x-b.x,a.y-b.y), mid={x:(a.x+b.x)/2-r.left, y:(a.y+b.y)/2-r.top};
+  if (crop.pinch){ cropZoomTo(crop.pinch.zoom*dist/crop.pinch.dist, mid.x, mid.y); crop.tx+=mid.x-crop.pinch.mid.x; crop.ty+=mid.y-crop.pinch.mid.y; cropRender(); crop.pinch.mid=mid; crop.pinch.zoom=crop.zoom; crop.pinch.dist=dist; }
+  else crop.pinch={dist,zoom:crop.zoom,mid};
+});
+const endPtr=e=>{ if (crop){ crop.ptr.delete(e.pointerId); crop.pinch=null; } };
+cv.addEventListener("pointerup",endPtr); cv.addEventListener("pointercancel",endPtr);
+cv.addEventListener("wheel",e=>{ if (!crop) return; e.preventDefault(); const r=cv.getBoundingClientRect(); cropZoomTo(crop.zoom*(e.deltaY<0?1.08:1/1.08), e.clientX-r.left, e.clientY-r.top); },{passive:false});
+function cropClose(){ $("cropper").classList.add("hidden"); if (crop && crop.url) URL.revokeObjectURL(crop.url); crop=null; $("cropImg").removeAttribute("src"); }
+$("cropCancel").addEventListener("click",cropClose);
+$("cropOk").addEventListener("click",()=>{
+  if (!crop) return;
+  const sc=crop.base*crop.zoom, OUT=256, c=document.createElement("canvas"); c.width=OUT; c.height=OUT;
+  c.getContext("2d").drawImage($("cropImg"), -crop.tx/sc, -crop.ty/sc, CV/sc, CV/sc, 0, 0, OUT, OUT);
+  formPhoto=c.toDataURL("image/jpeg",.85);
+  const p=pEditId?profiles.list.find(x=>x.id===pEditId):{name:$("pName").value||"?",color:AV_COLORS[0]};
+  setAv($("pAvPrev"), p, formPhoto); $("pPhotoDel").classList.remove("hidden"); cropClose();
+});
+$("pPhotoDel").addEventListener("click",()=>{ formPhoto=""; const p=pEditId?profiles.list.find(x=>x.id===pEditId):null; setAv($("pAvPrev"), p||{name:$("pName").value||"?"}, ""); $("pPhotoDel").classList.add("hidden"); });
+$("pDel").addEventListener("click",()=>{
+  if (!pDelArm){ pDelArm=true; $("pDel").textContent="Trykk igjen for å slette alt for denne profilen"; $("pDel").className="btn danger"; return; }
+  const pid=pEditId; const p=profiles.list.find(x=>x.id===pid); if (!p) return;
+  profiles.list=profiles.list.filter(x=>x.id!==pid);
+  for (const k of PER) store.del(k,pid);
+  if (dbRef && uidRef){ try{ dbRef.doc("data/users/"+uidRef+"/"+p.prog).delete().catch(()=>{});
+    const tc=dbRef.doc("data/users/"+uidRef+"/"+p.lib).collection("texts"); tc.get().then(sn=>sn.docs.forEach(d=>tc.doc(d.id).delete().catch(()=>{}))).catch(()=>{}); }catch(e){} }
+  saveProfiles(); closePForm();
+  if (pid===activePid) switchProfile(profiles.list[0].id, "viewProfiles"); else renderProfiles();
+  toast("Profilen er slettet");
+});
+// «Bytt» låser profilen: man må skrive PIN for å komme inn igjen, også på sin egen profil
+$("whoBtn").addEventListener("click",()=>{
+  unlocked=false; try{ sessionStorage.removeItem("lesehjelp.unlock"); }catch(e){}
+  try{ store.set("lastView",{view:"viewProfiles",at:Date.now()}); }catch(e){}
+  show("viewProfiles");
+});
+
+
+// ---------- PIN ----------
+// PIN-koden lagres bare som en hash. Det er en barnesperre, ikke sikker kryptering.
+async function hashPin(salt,pin){
+  const str="lesehjelp:"+salt+":"+pin;
+  try{ const buf=await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)); return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+  catch(e){ let h=2166136261; for (const ch of str){ h^=ch.charCodeAt(0); h=Math.imul(h,16777619)>>>0; } return "f"+h.toString(16); }
+}
+let unlocked=true, pinState=null;
+function markUnlocked(pid){ unlocked=true; try{ sessionStorage.setItem("lesehjelp.unlock",JSON.stringify({pid,at:Date.now()})); }catch(e){} }
+function sessionUnlocked(pid){ try{ const u=JSON.parse(sessionStorage.getItem("lesehjelp.unlock")||"null"); return u && u.pid===pid && Date.now()-u.at < 30*60*1000; }catch(e){ return false; } }
+function renderKeys(){
+  const k=$("pinKeys"); k.textContent="";
+  for (const d of ["1","2","3","4","5","6","7","8","9","","0","⌫"]){
+    const b=document.createElement("button"); b.type="button";
+    if (!d){ b.style.visibility="hidden"; b.tabIndex=-1; }
+    b.textContent=d; if (d==="⌫"){ b.className="ghost"; b.setAttribute("aria-label","Slett"); }
+    b.addEventListener("click",()=>pinPress(d)); k.appendChild(b);
+  }
+}
+renderKeys();
+function drawDots(){ [...$("pinDots").children].forEach((i,n)=>i.classList.toggle("on", n<pinState.buf.length)); }
+// opts: {title, person, salt, expect (hash) | create:true, onOk, allowForgot}
+function askPin(opts){
+  pinState={...opts, buf:"", first:null};
+  $("pinTitle").textContent=opts.title; $("pinErr").textContent="";
+  setAv($("pinAv"), opts.person||{name:"🔒"}); $("pinAv").classList.toggle("hidden", !opts.person);
+  $("pinForgot").classList.toggle("hidden", !opts.allowForgot);
+  drawDots(); $("pinModal").classList.remove("hidden");
+}
+function closePin(){ $("pinModal").classList.add("hidden"); pinState=null; }
+async function pinPress(d){
+  if (!pinState) return;
+  if (d==="⌫"){ pinState.buf=pinState.buf.slice(0,-1); drawDots(); return; }
+  if (pinState.buf.length>=4) return;
+  pinState.buf+=d; drawDots(); $("pinErr").textContent="";
+  if (pinState.buf.length<4) return;
+  const st=pinState, val=st.buf;
+  if (st.create){
+    if (!st.first){ st.first=val; st.buf=""; $("pinTitle").textContent="Skriv samme PIN en gang til"; setTimeout(drawDots,150); return; }
+    if (st.first!==val){ st.first=null; st.buf=""; $("pinTitle").textContent=st.title; return pinFail("PIN-kodene var ikke like. Prøv igjen."); }
+    const h=await hashPin(st.salt,val); closePin(); st.onOk(h); return;
+  }
+  const h=await hashPin(st.salt,val);
+  if (h===st.expect){ closePin(); st.onOk(); } else pinFail("Feil PIN. Prøv igjen.");
+}
+function pinFail(msg){ const dd=$("pinDots"); dd.classList.remove("shake"); void dd.offsetWidth; dd.classList.add("shake"); $("pinErr").textContent=msg; setTimeout(()=>{ if (pinState){ pinState.buf=""; drawDots(); } },350); }
+document.addEventListener("keydown",e=>{
+  if (!pinState) return;
+  if (/^\d$/.test(e.key)){ e.preventDefault(); pinPress(e.key); } else if (e.key==="Backspace"){ e.preventDefault(); pinPress("⌫"); } else if (e.key==="Escape") closePin();
+});
+$("pinCancel").addEventListener("click",closePin);
+$("pinForgot").addEventListener("click",()=>{ const st=pinState; closePin(); requireParent(()=>st.onOk(), "Forelder: skriv din PIN for å låse opp"); });
+function requireParent(onOk, title){
+  if (!profiles.parentPin){
+    askPin({title:"Lag en forelder-PIN", salt:"parent", create:true, onOk:h=>{ profiles.parentPin=h; saveProfiles(); toast("Forelder-PIN er lagret"); onOk(); }});
+  } else askPin({title:title||"Forelder-PIN", salt:"parent", expect:profiles.parentPin, onOk});
+}
+function onPickProfile(p){
+  if (profEditing){ openPForm(p.id); return; }
+  if (p.id===activePid && unlocked){ show("viewHome"); return; }
+  const go=()=>{ markUnlocked(p.id); switchProfile(p.id); };
+  if (p.pin) askPin({title:"Hei, "+(p.name||"")+"! Skriv PIN-koden din", person:p, salt:p.id, expect:p.pin, onOk:go, allowForgot:true});
+  else go();
+}
+
+function loadProfileState(){
+  text=store.get("text",SAMPLE_TEXT); words=store.get("words",SAMPLE_WORDS); stars=store.get("stars",[]);
+  fs=store.get("fs",(+profile().age&&+profile().age<=7)?30:24); unit=store.get("unit","s");
+  prog=store.get("prog",{xp:0,texts:0})||{xp:0,texts:0}; if (!Array.isArray(prog.log)) prog.log=[]; if (!prog.updated) prog.updated=0;
+  lib=store.get("lib",{})||{}; currentId=store.get("currentId",null); if (currentId && !lib[currentId]) currentId=null;
+  map=lex(); finished=false; migrated=false; texts=null; progDoc=null; run=store.get("run",null); trQueue=null;
+}
+function switchProfile(pid, view="viewHome"){
+  closePop(); closeSheet();
+  activePid=pid; try{ localStorage.setItem("lesehjelp.activeProfile",JSON.stringify(pid)); }catch(e){}
+  loadProfileState(); try{ applyBlack(); }catch(e){} setFs(fs); renderReader(); renderLib(); subscribeProfile(); show(view);
+}
+
+{ const lv=store.get("lastView",null);
+  const needLock = (profiles.list.length>1 || (lv && lv.view==="viewProfiles")) && !sessionUnlocked(activePid) && profiles.list.find(p=>p.id===activePid)?.pin;
+  if (needLock){ unlocked=false; show("viewProfiles"); }
+  else if (lv && lv.view==="viewRead" && Date.now()-lv.at < 30*60*1000){ markUnlocked(activePid); show("viewRead"); setTimeout(scrollToCur,80); }
+  else if (profiles.list.length>1 && !sessionUnlocked(activePid)){ unlocked=false; show("viewProfiles"); }
+  else { markUnlocked(activePid); show("viewHome"); } }
+(async()=>{
+  startDb();
+  try{ sample = await window.claude?.use("sample"); }catch(e){ sample=null; }
+  try{ if (sample) canImages = !!(await sample.limits()).images; }catch(e){ canImages=false; }
+  try{ tts = await window.claude?.use("tts"); }catch(e){ tts=null; }
+  fillVoicePicker();
+  if (current){ if (popOpen()) drawPop(); else drawSheet(); }
+})();
+}
+</script>
+</body>
+</html>

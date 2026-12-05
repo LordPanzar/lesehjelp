@@ -1,0 +1,115 @@
+// Kobler Lesehjelp til Firebase i stedet for Claude.
+// Appen spør etter claude.use("db") og claude.use("user"); her svarer vi med Firestore og familiens id.
+// Enheten logger inn anonymt og kobles til familien med en engangskode fra foreldresiden.
+(function () {
+  const cfg = window.LESEHJELP_FIREBASE;
+  const css = document.createElement("style");
+  css.textContent = `
+    #hNew,#libNew,#viewNew,#libEdit,#sampleBtn{display:none!important}
+    .hbtns{grid-template-columns:1fr!important}
+    #pair{position:fixed;inset:0;z-index:100;background:#13171e;color:#eef1f6;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit}
+    #pair .box{max-width:340px;width:100%;text-align:center}
+    #pair h1{font-size:26px;font-weight:600;margin:0 0 8px}
+    #pair p{color:#a7b0c0;margin:0 0 20px;line-height:1.5}
+    #pair input{width:100%;font-size:28px;letter-spacing:.25em;text-align:center;text-transform:uppercase;padding:12px;border-radius:14px;border:1px solid #333c4a;background:#1b212b;color:#eef1f6}
+    #pair button{margin-top:14px;width:100%;min-height:52px;border-radius:26px;border:0;background:#8fa6ff;color:#0b1020;font-size:18px;font-weight:600}
+    #pair .err{color:#f09595;min-height:1.5em;margin-top:10px}
+  `;
+  document.head.appendChild(css);
+
+  let ready;
+  const readyP = new Promise(r => { ready = r; });
+  const FAM_KEY = "lesehjelp.family";
+
+  function pairScreen(auth, fs) {
+    const el = document.createElement("div");
+    el.id = "pair";
+    el.innerHTML = `<div class="box"><h1>Hei!</h1><p>Skriv inn koden du har fått fra mamma eller pappa.</p>
+      <input id="pairCode" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="8" aria-label="Kode">
+      <button id="pairGo" type="button">Koble til</button><div class="err" id="pairErr" aria-live="polite"></div></div>`;
+    document.body.appendChild(el);
+    const inp = el.querySelector("#pairCode"), err = el.querySelector("#pairErr"), go = el.querySelector("#pairGo");
+    setTimeout(() => inp.focus(), 100);
+    const run = async () => {
+      const code = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length < 6) { err.textContent = "Koden har 6 tegn."; return; }
+      go.disabled = true; err.textContent = "";
+      try {
+        const uid = auth.currentUser.uid;
+        const p = await fs.doc("pair/" + code).get();
+        if (!p.exists) throw new Error("Fant ikke koden. Sjekk at den er riktig.");
+        const d = p.data();
+        if (d.expires.toMillis() < Date.now()) throw new Error("Koden er gått ut. Be om en ny.");
+        const name = (navigator.userAgent.match(/iPad|iPhone|Android/) || ["Enhet"])[0];
+        await fs.doc("families/" + d.fid).update({
+          ["devices." + uid]: { code, kids: d.kids, name: d.label || name, added: firebase.firestore.FieldValue.serverTimestamp() }
+        });
+        localStorage.setItem(FAM_KEY, JSON.stringify({ fid: d.fid, kids: d.kids }));
+        el.remove();
+        ready({ fid: d.fid, kids: d.kids });
+      } catch (e) {
+        err.textContent = e && e.message && !/permission/i.test(e.message) ? e.message : "Det gikk ikke. Be om en ny kode.";
+        go.disabled = false;
+      }
+    };
+    go.addEventListener("click", run);
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+  }
+
+  async function start() {
+    if (!cfg || !window.firebase) { ready(null); return; }
+    firebase.initializeApp(cfg);
+    const auth = firebase.auth(), fs = firebase.firestore();
+    try { fs.settings({ ignoreUndefinedProperties: true }); } catch (e) {}
+    try { await fs.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
+    await new Promise(res => { const u = auth.onAuthStateChanged(() => { u(); res(); }); });
+    if (!auth.currentUser) await auth.signInAnonymously();
+    const uid = auth.currentUser.uid;
+    let fam = null; try { fam = JSON.parse(localStorage.getItem(FAM_KEY) || "null"); } catch (e) {}
+    if (fam && fam.fid) {
+      // Sjekk at enheten fortsatt er koblet til (foreldre kan fjerne den)
+      try {
+        const f = await fs.doc("families/" + fam.fid).get();
+        const dev = f.exists && f.data().devices && f.data().devices[uid];
+        if (dev) { fam.kids = dev.kids || fam.kids; localStorage.setItem(FAM_KEY, JSON.stringify(fam)); ready(fam); return; }
+        localStorage.removeItem(FAM_KEY);
+      } catch (e) {
+        if (!navigator.onLine) { ready(fam); return; }
+        localStorage.removeItem(FAM_KEY);
+      }
+    }
+    if (document.body) pairScreen(auth, fs);
+    else document.addEventListener("DOMContentLoaded", () => pairScreen(auth, fs));
+  }
+
+  // Firestore med samme form som Claude sin db. Profillisten filtreres til barna denne enheten har lov til,
+  // og enheten skriver aldri over profillisten (den styres fra foreldresiden).
+  function wrapDb(fs, fam) {
+    const isProfiles = p => /^data\/users\/[^/]+\/profiles$/.test(p);
+    const filterSnap = snap => ({
+      exists: snap.exists, metadata: snap.metadata, id: snap.id,
+      data: () => { const d = snap.data(); if (!d) return d; return { ...d, list: (d.list || []).filter(p => (fam.kids || []).includes(p.id)) }; }
+    });
+    function docRef(path) {
+      const r = fs.doc(path);
+      if (!isProfiles(path)) return r;
+      return {
+        onSnapshot: (cb, err) => r.onSnapshot(s => cb(filterSnap(s)), err),
+        get: () => r.get().then(filterSnap),
+        set: () => Promise.resolve(), delete: () => Promise.resolve(),
+        collection: n => r.collection(n)
+      };
+    }
+    return { doc: docRef, collection: p => fs.collection(p) };
+  }
+
+  const api = {
+    use(name) {
+      if (name === "db") return readyP.then(f => f ? wrapDb(firebase.firestore(), f) : null);
+      if (name === "user") return readyP.then(f => f ? { id: async () => f.fid } : null);
+      return Promise.resolve(null);
+    }
+  };
+  Object.defineProperty(window, "claude", { value: api });
+  start().catch(e => { console.error(e); ready(null); });
+})();
