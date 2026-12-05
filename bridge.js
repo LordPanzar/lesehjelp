@@ -5,7 +5,9 @@
   const cfg = window.LESEHJELP_FIREBASE;
   const css = document.createElement("style");
   css.textContent = `
-    #hNew,#libNew,#viewNew,#libEdit,#sampleBtn,.exportrow{display:none!important}
+    #hNew,#libNew,#viewNew,#libEdit,#sampleBtn,.exportrow,.book.add{display:none!important}
+    .slot:has(.book.add){display:none!important}
+    #lhDiag{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99;background:#3a1f1f;color:#f7c1c1;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.4}
     .hbtns{grid-template-columns:1fr!important}
     #pair{position:fixed;inset:0;z-index:100;background:#13171e;color:#eef1f6;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit}
     #pair .box{max-width:340px;width:100%;text-align:center}
@@ -47,6 +49,7 @@
         localStorage.setItem(FAM_KEY, JSON.stringify({ fid: d.fid, kids: d.kids }));
         el.remove();
         ready({ fid: d.fid, kids: d.kids });
+        setTimeout(() => selfTest(fs, { fid: d.fid, kids: d.kids }), 1500);
       } catch (e) {
         err.textContent = e && e.message && !/permission/i.test(e.message) ? e.message : "Det gikk ikke. Be om en ny kode.";
         go.disabled = false;
@@ -54,6 +57,27 @@
     };
     go.addEventListener("click", run);
     inp.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+  }
+
+  function diag(msg) {
+    let el = document.getElementById("lhDiag");
+    if (!el) { el = document.createElement("div"); el.id = "lhDiag"; el.setAttribute("role", "status"); document.body.appendChild(el); el.addEventListener("click", () => el.remove()); }
+    el.textContent = msg;
+  }
+  window.__lhDiag = diag;
+  // Etter tilkobling: sjekk at enheten faktisk når tekstene, og vis en tydelig melding hvis ikke.
+  async function selfTest(fs, fam) {
+    try {
+      const base = "data/users/" + fam.fid;
+      const p = await fs.doc(base + "/profiles").get({ source: "server" });
+      if (!p.exists) { diag("Fant ingen profiler. Last opp eksportfilen på foreldresiden."); return; }
+      const list = (p.data().list || []).filter(x => (fam.kids || []).includes(x.id));
+      if (!list.length) { diag("Denne enheten har ingen barn valgt. Lag en ny kode på foreldresiden."); return; }
+      const t = await fs.doc(base + "/" + list[0].lib).collection("texts").get({ source: "server" });
+      console.log("Lesehjelp: " + list.length + " profiler, " + t.size + " tekster");
+    } catch (e) {
+      diag("Fikk ikke kontakt med lagringen (" + ((e && e.code) || (e && e.message) || "ukjent feil") + "). Trykk for å lukke.");
+    }
   }
 
   async function start() {
@@ -71,7 +95,7 @@
       try {
         const f = await fs.doc("families/" + fam.fid).get();
         const dev = f.exists && f.data().devices && f.data().devices[uid];
-        if (dev) { fam.kids = dev.kids || fam.kids; localStorage.setItem(FAM_KEY, JSON.stringify(fam)); ready(fam); return; }
+        if (dev) { fam.kids = dev.kids || fam.kids; localStorage.setItem(FAM_KEY, JSON.stringify(fam)); ready(fam); setTimeout(() => selfTest(fs, fam), 1500); return; }
         localStorage.removeItem(FAM_KEY);
       } catch (e) {
         if (!navigator.onLine) { ready(fam); return; }
@@ -111,5 +135,5 @@
     }
   };
   Object.defineProperty(window, "claude", { value: api });
-  start().catch(e => { console.error(e); ready(null); });
+  start().catch(e => { console.error(e); try { diag("Appen fikk ikke startet lagringen (" + ((e && e.code) || (e && e.message) || "ukjent feil") + ")."); } catch (x) {} ready(null); });
 })();
