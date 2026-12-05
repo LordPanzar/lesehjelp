@@ -403,7 +403,7 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
       <div class="hrow rate"><span>Lesehastighet <small class="sub" id="rateVal">1,0×</small></span><span class="ratebox"><small class="sub">Sakte</small><input id="rateSl" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="Lesehastighet for opplesing"><small class="sub">Rask</small><button class="hbtn2" id="rateTry" type="button">Prøv</button></span></div>
       <div class="hrow"><span>Tekststørrelse</span><span class="sizes"><button class="size" id="smaller" aria-label="Mindre tekst">A−</button><span id="fsVal" class="fsval">24</span><button class="size" id="bigger" aria-label="Større tekst">A+</button></span></div>
       <p class="fspreview" id="fsPreview" aria-label="Forhåndsvisning av tekststørrelsen"></p>
-      <div class="hrow exportrow"><span>Appen på barnas telefon</span><button class="hbtn2" id="exportBtn" type="button">Eksporter tekster</button></div>
+      <div class="hrow exportrow"><span>Barnas app <small id="sbState"></small></span><button class="hbtn2" id="sbSyncBtn" type="button">Synk nå</button></div>
     </div>
   </section>
   <section id="viewProfiles" class="hidden">
@@ -589,11 +589,9 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=1796476191"></script>
-<script src="bridge.js?v=1796476191"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="supabase-config.js?v=1796489286"></script>
+<script src="bridge.js?v=1796489286"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -1690,7 +1688,7 @@ const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia("
 // På iPad avslutter Safari fullskjerm ved første rulling oppover, så der er knappen til mer forvirring enn hjelp
 const iPadSafari = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 // Gjelder bare barneappen på nettet; inne i Claude-appen vises knappen alltid når fullskjerm er mulig
-const webApp = !!window.LESEHJELP_FIREBASE;
+const webApp = !!window.LESEHJELP_SUPABASE;
 const fsOk = !(webApp && (standalone || iPadSafari)) && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 $("fsBtn").classList.toggle("hidden", !fsOk);
 function fsLabel(){ const on=!!fsEl(); document.documentElement.classList.toggle("isfs", on); $("fsBtn").setAttribute("aria-label", on ? "Avslutt fullskjerm" : "Fullskjerm"); $("fsIcon").setAttribute("d", on ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"); }
@@ -1744,6 +1742,7 @@ function newEntry(t, list){
 }
 function persistLocal(){ store.set("lib", lib); }
 function queueWrite(id){
+  try{ scheduleSync(); }catch(e){}
   if (!texts) return;
   const coll=texts, e=lib[id] ? JSON.parse(JSON.stringify(lib[id])) : null;
   writeQ[id] = (writeQ[id]||Promise.resolve()).then(async()=>{
@@ -2140,7 +2139,7 @@ function renderProfiles(){
     box.appendChild(b);
   }
   // I barneappen (utenfor Claude): eget valg for foreldre, bak forelder-PIN
-  if (window.LESEHJELP_FIREBASE && !profEditing){
+  if (window.LESEHJELP_SUPABASE && !profEditing){
     const b=document.createElement("button"); b.className="pcard parentcard"; b.type="button";
     const av=document.createElement("span"); av.className="av big lockav"; av.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     const nm=document.createElement("b"); nm.textContent="Foreldre";
@@ -2162,7 +2161,7 @@ function openPForm(pid){
   $("pform").classList.remove("hidden"); $("pAdd").classList.add("hidden"); setTimeout(()=>$("pName").focus(),50);
 }
 function closePForm(){ cropClose(); $("pform").classList.add("hidden"); $("pAdd").classList.toggle("hidden", !profEditing); pEditId=null; }
-function saveProfiles(){ profiles.updated=Date.now(); store.set("profiles",profiles); if (profDoc) profDoc.set(JSON.parse(JSON.stringify(profiles))).catch(()=>{}); }
+function saveProfiles(){ try{ scheduleSync(); }catch(e){} profiles.updated=Date.now(); store.set("profiles",profiles); if (profDoc) profDoc.set(JSON.parse(JSON.stringify(profiles))).catch(()=>{}); }
 $("pAdd").addEventListener("click",()=>openPForm(null));
 $("pCancel").addEventListener("click",closePForm);
 $("profEdit").addEventListener("click",()=>{
@@ -2305,10 +2304,8 @@ document.addEventListener("keydown",e=>{
 $("pinCancel").addEventListener("click",closePin);
 $("pinForgot").addEventListener("click",()=>{ const st=pinState; closePin(); requireParent(()=>st.onOk(), "Forelder: skriv din PIN for å låse opp"); });
 // Eksport til barnas app (GitHub Pages + Firebase): alle profiler, tekster med ferdig analyse og fremdrift i én fil.
-async function exportAll(){
-  const dl = await window.claude?.use("downloads").catch(()=>null);
-  if (!dl){ toast("Nedlasting er ikke tilgjengelig her"); return; }
-  toast("Samler tekstene …");
+// Samler alle profiler, tekster (med ferdig analyse) og fremdrift
+async function collectAll(){
   const out={app:"lesehjelp", version:1, exported:Date.now(), profiles:{list:JSON.parse(JSON.stringify(profiles.list)), parentPin:profiles.parentPin||""}, libs:{}, progress:{}};
   for (const p of profiles.list){
     let texts=null, pr=null;
@@ -2316,7 +2313,7 @@ async function exportAll(){
       try{ const sn=await dbRef.doc("data/users/"+uidRef+"/"+p.lib).collection("texts").get(); texts={}; sn.docs.forEach(d=>{ texts[d.id]=d.data(); }); }catch(e){ texts=null; }
       try{ const sn=await dbRef.doc("data/users/"+uidRef+"/"+p.prog).get(); if (sn.exists) pr=sn.data(); }catch(e){}
     }
-    texts = Object.assign({}, store.get("lib",{},p.id)||{}, texts||{}, p.id===activePid ? lib : {});
+    texts = Object.assign({}, texts ? {} : (store.get("lib",{},p.id)||{}), texts||{}, p.id===activePid ? lib : {});
     if (p.id===activePid) pr = (pr && (+pr.updated||0)>(+prog.updated||0)) ? pr : prog;
     if (!pr) pr = store.get("prog", null, p.id);
     if (pr && (!pr.cur || p.id===activePid)){ const cid = p.id===activePid ? currentId : store.get("currentId", null, p.id), ps = p.id===activePid ? (steps[cur] ? {u:steps[cur][0], done:finished} : null) : store.get("pos", null, p.id);
@@ -2324,12 +2321,68 @@ async function exportAll(){
     out.libs[p.lib]=JSON.parse(JSON.stringify(texts));
     if (pr) out.progress[p.prog]=JSON.parse(JSON.stringify(pr));
   }
-  const n=Object.values(out.libs).reduce((a,t)=>a+Object.keys(t).length,0);
-  const d=new Date(), stamp=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  try{ await dl.save({filename:"lesehjelp-eksport-"+stamp+".json", data:JSON.stringify(out)}); toast(n+" tekster er eksportert. Last opp filen på foreldresiden."); }
-  catch(e){ toast("Eksporten ble avbrutt"); }
+  return out;
 }
-$("exportBtn").addEventListener("click",()=>requireParent(exportAll,"Forelder-PIN for å eksportere"));
+
+// ---------- Synk til barnas app (Supabase via connector) ----------
+const SB_PROJECT="rspurroriwggtulgvldu";
+let sbFam=null, sbTimer=0, sbBusy=false, sbAgain=false;
+const sbLit = v => "$lh$"+JSON.stringify(v).replace(/\$/g,"\\u0024")+"$lh$::jsonb";
+const sbStr = v => "'"+String(v).replace(/'/g,"''")+"'";
+function sbHash(str){ let h=2166136261; for (let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36)+":"+str.length; }
+function sbStatus(t){ const el=$("sbState"); if (el) el.textContent=t; }
+async function sbSql(m, query){ const r=await m.callTool("Supabase","execute_sql",{project_id:SB_PROJECT, query}); return r && r.payload; }
+function scheduleSync(ms=4000){ clearTimeout(sbTimer); sbTimer=setTimeout(()=>{ sbSync(false); }, ms); }
+async function sbSync(manual){
+  if (sbBusy){ sbAgain=true; return; }
+  const m = await window.claude?.use("mcp").catch(()=>null);
+  if (!m){ if (manual) toast("Synk er ikke tilgjengelig her"); sbStatus("Ikke tilgjengelig her"); return; }
+  sbBusy=true; sbStatus("Synkroniserer …");
+  try{
+    if (!sbFam){
+      const r=await sbSql(m, "select id from public.families order by created_at limit 1;");
+      const txt=typeof r==="string" ? r : JSON.stringify(r);
+      const mm=txt.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+      if (!mm) throw {code:"no_family"};
+      sbFam=mm[0];
+    }
+    const all=await collectAll();
+    let prev={}; try{ prev=JSON.parse(localStorage.getItem("lesehjelp.sbHashes")||"{}")||{}; }catch(e){}
+    const want={}, ups=[];
+    const prof={list:all.profiles.list, parentPin:all.profiles.parentPin, updated:Date.now()};
+    const profKey=JSON.stringify({list:prof.list, parentPin:prof.parentPin});
+    want["profiles"]=sbHash(profKey); if (prev["profiles"]!==want["profiles"]) ups.push(["profiles", prof]);
+    for (const [libName, t] of Object.entries(all.libs)) for (const [id, e] of Object.entries(t)){
+      if (!/^[A-Za-z0-9_-]{1,60}$/.test(id)) continue;
+      const path=libName+"/texts/"+id, js=JSON.stringify(e); want[path]=sbHash(js); if (prev[path]!==want[path]) ups.push([path, e]);
+    }
+    const dels=Object.keys(prev).filter(k=>/\/texts\//.test(k) && !(k in want));
+    const fam=sbStr(sbFam);
+    // Skriv i bolker så hver forespørsel holder seg godt under grensen
+    let batch=[], size=0;
+    const flush=async()=>{ if (!batch.length) return; await sbSql(m, batch.join("\n")); batch=[]; size=0; };
+    for (const [path, data] of ups){
+      const q="insert into public.docs(fam,path,data) values ("+fam+","+sbStr(path)+","+sbLit(data)+") on conflict (fam,path) do update set data=excluded.data, updated_at=now();";
+      if (size+q.length>600000) await flush(); batch.push(q); size+=q.length;
+    }
+    if (dels.length) batch.push("delete from public.docs where fam="+fam+" and path in ("+dels.map(sbStr).join(",")+");");
+    // Fremdrift sendes bare hvis appen ikke har sin egen ennå (der vokser den videre)
+    for (const [path, pr] of Object.entries(all.progress)) if (!prev["prog:"+path]){
+      batch.push("insert into public.docs(fam,path,data) values ("+fam+","+sbStr(path)+","+sbLit(pr)+") on conflict (fam,path) do nothing;"); want["prog:"+path]="1";
+    } else want["prog:"+path]="1";
+    await flush();
+    localStorage.setItem("lesehjelp.sbHashes", JSON.stringify(want));
+    const n=ups.filter(u=>u[0]!=="profiles").length;
+    const tm=new Date().toLocaleTimeString("nb-NO",{hour:"2-digit",minute:"2-digit"});
+    sbStatus("Synkronisert "+tm); if (manual || n) toast(n ? n+(n===1?" tekst":" tekster")+" sendt til appen" : "Alt er oppdatert");
+  }catch(e){
+    const c=(e&&e.code)||"ukjent";
+    sbStatus(c==="needs_reauth"||c==="server_not_connected" ? "Koble til Supabase i Claude" : c==="not_in_manifest"||c==="approval_required" ? "Trenger tillatelse – trykk Synk nå" : "Synk feilet ("+c+")");
+    if (manual) toast("Synk feilet: "+c);
+  }finally{ sbBusy=false; if (sbAgain){ sbAgain=false; scheduleSync(1500); } }
+}
+$("sbSyncBtn").addEventListener("click",()=>sbSync(true));
+if (!window.LESEHJELP_SUPABASE) setTimeout(()=>sbSync(false), 6000);
 function requireParent(onOk, title){
   if (!profiles.parentPin){
     askPin({title:"Lag en forelder-PIN", salt:"parent", create:true, onOk:h=>{ profiles.parentPin=h; saveProfiles(); toast("Forelder-PIN er lagret"); onOk(); }});

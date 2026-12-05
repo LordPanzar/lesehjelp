@@ -1,8 +1,8 @@
-// Kobler Lesehjelp til Firebase i stedet for Claude.
-// Appen spør etter claude.use("db") og claude.use("user"); her svarer vi med Firestore og familiens id.
+// Kobler Lesehjelp til Supabase i stedet for Claude.
+// Appen spør etter claude.use("db") og claude.use("user"); her svarer vi med Supabase-tabellen «docs» og familiens id.
 // Enheten logger inn anonymt og kobles til familien med en engangskode fra foreldresiden.
 (function () {
-  const cfg = window.LESEHJELP_FIREBASE;
+  const cfg = window.LESEHJELP_SUPABASE;
   const css = document.createElement("style");
   css.textContent = `
     #hNew,#libNew,#viewNew,#libEdit,#sampleBtn,.exportrow,.book.add,#profEdit{display:none!important}
@@ -19,11 +19,29 @@
   `;
   document.head.appendChild(css);
 
+  window.LESEHJELP_VERSION = "sb-2026-12-05a";
+  function diag(msg) {
+    const show = () => {
+      let el = document.getElementById("lhDiag");
+      if (!el) { el = document.createElement("div"); el.id = "lhDiag"; el.setAttribute("role", "status"); document.body.appendChild(el); el.addEventListener("click", () => el.remove()); }
+      el.textContent = msg;
+    };
+    if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+  }
+  window.__lhDiag = diag;
+  window.addEventListener("error", e => {
+    const where = e.filename ? e.filename.split("/").pop() + ":" + e.lineno + ":" + e.colno : "";
+    diag("Feil (" + window.LESEHJELP_VERSION + "): " + (e.message || "ukjent") + " " + where);
+  });
+  const state = window.__lhState = { stage: "start" };
+  if (/[?&]debug/.test(location.search)) setInterval(() => diag("Feilsøking " + window.LESEHJELP_VERSION + ": " + JSON.stringify(state) + " · " + navigator.userAgent), 1500);
+
   let ready;
   const readyP = new Promise(r => { ready = r; });
-  const FAM_KEY = "lesehjelp.family";
+  const FAM_KEY = "lesehjelp.sbfamily";
+  let sb = null;
 
-  function pairScreen(auth, fs) {
+  function pairScreen() {
     const el = document.createElement("div");
     el.id = "pair";
     el.innerHTML = `<div class="box"><h1>Hei!</h1><p>Skriv inn koden du har fått fra mamma eller pappa.</p>
@@ -37,21 +55,15 @@
       if (code.length < 6) { err.textContent = "Koden har 6 tegn."; return; }
       go.disabled = true; err.textContent = "";
       try {
-        const uid = auth.currentUser.uid;
-        const p = await fs.doc("pair/" + code).get();
-        if (!p.exists) throw new Error("Fant ikke koden. Sjekk at den er riktig.");
-        const d = p.data();
-        if (d.expires.toMillis() < Date.now()) throw new Error("Koden er gått ut. Be om en ny.");
         const name = (navigator.userAgent.match(/iPad|iPhone|Android/) || ["Enhet"])[0];
-        await fs.doc("families/" + d.fid).update({
-          ["devices." + uid]: { code, kids: d.kids, name: d.label || name, added: firebase.firestore.FieldValue.serverTimestamp() }
-        });
-        localStorage.setItem(FAM_KEY, JSON.stringify({ fid: d.fid, kids: d.kids }));
+        const { data, error } = await sb.rpc("redeem_pair", { p_code: code, p_name: name });
+        if (error) throw new Error(/invalid_code/.test(error.message) ? "Fant ikke koden, eller den er gått ut. Be om en ny." : "Det gikk ikke. Be om en ny kode.");
+        const fam = { fid: data.fam, kids: data.kids };
+        localStorage.setItem(FAM_KEY, JSON.stringify(fam));
         el.remove();
-        ready({ fid: d.fid, kids: d.kids });
-        setTimeout(() => selfTest(fs, { fid: d.fid, kids: d.kids }), 1500);
+        start2(fam);
       } catch (e) {
-        err.textContent = e && e.message && !/permission/i.test(e.message) ? e.message : "Det gikk ikke. Be om en ny kode.";
+        err.textContent = (e && e.message) || "Det gikk ikke. Be om en ny kode.";
         go.disabled = false;
       }
     };
@@ -59,100 +71,122 @@
     inp.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
   }
 
-  function diag(msg) {
-    let el = document.getElementById("lhDiag");
-    if (!el) { el = document.createElement("div"); el.id = "lhDiag"; el.setAttribute("role", "status"); document.body.appendChild(el); el.addEventListener("click", () => el.remove()); }
-    el.textContent = msg;
+  // ---- Dokumentlager med samme form som Claude sin db ----
+  const cache = new Map();       // path -> data
+  const docL = new Map();        // path -> Set(cb)
+  const collL = new Map();       // collection path -> Set(cb)
+  let loaded = false;
+  const snapDoc = (path, fam) => {
+    let d = cache.get(path);
+    if (d && /\/?profiles$/.test(path)) d = { ...d, updated: (+d.updated || 0) + 1e12, list: (d.list || []).filter(p => (fam.kids || []).includes(p.id)) };
+    return { exists: d !== undefined, id: path.split("/").pop(), data: () => d === undefined ? undefined : JSON.parse(JSON.stringify(d)), metadata: { fromCache: !loaded } };
+  };
+  const snapColl = (cpath) => {
+    const pre = cpath + "/", docs = [];
+    for (const [k, v] of cache) if (k.startsWith(pre) && !k.slice(pre.length).includes("/")) docs.push({ id: k.slice(pre.length), data: () => JSON.parse(JSON.stringify(v)) });
+    return { docs, size: docs.length, metadata: { fromCache: !loaded } };
+  };
+  function notify(path, fam) {
+    (docL.get(path) || []).forEach(cb => { try { cb(snapDoc(path, fam)); } catch (e) {} });
+    const i = path.lastIndexOf("/");
+    if (i > 0) { const c = path.slice(0, i); (collL.get(c) || []).forEach(cb => { try { cb(snapColl(c)); } catch (e) {} }); }
   }
-  window.__lhDiag = diag;
-  window.LESEHJELP_VERSION = "2026-12-05f";
-  // Vis skriptfeil på skjermen, så vi ser hva som stopper på eldre enheter
-  window.addEventListener("error", e => {
-    const where = e.filename ? e.filename.split("/").pop() + ":" + e.lineno + ":" + e.colno : "";
-    const show = () => diag("Feil (" + window.LESEHJELP_VERSION + "): " + (e.message || "ukjent") + " " + where);
-    if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
-  });
-  window.addEventListener("unhandledrejection", e => {
-    const m = e.reason && (e.reason.code || e.reason.message) || String(e.reason);
-    if (document.body) diag("Feil (" + window.LESEHJELP_VERSION + "): " + m);
-  });
-  const state = window.__lhState = { stage: "start" };
-  if (/[?&]debug/.test(location.search)) setInterval(() => diag("Feilsøking " + window.LESEHJELP_VERSION + ": " + JSON.stringify(state) + " · " + navigator.userAgent), 1500);
-  // Etter tilkobling: sjekk at enheten faktisk når tekstene, og vis en tydelig melding hvis ikke.
-  async function selfTest(fs, fam) {
-    try {
-      const base = "data/users/" + fam.fid;
-      const p = await fs.doc(base + "/profiles").get({ source: "server" });
-      if (!p.exists) { diag("Fant ingen profiler. Last opp eksportfilen på foreldresiden."); return; }
-      const list = (p.data().list || []).filter(x => (fam.kids || []).includes(x.id));
-      if (!list.length) { diag("Denne enheten har ingen barn valgt. Lag en ny kode på foreldresiden."); return; }
-      const t = await fs.doc(base + "/" + list[0].lib).collection("texts").get({ source: "server" });
-      state.profiler = list.length; state.tekster = t.size;
-      console.log("Lesehjelp: " + list.length + " profiler, " + t.size + " tekster");
-    } catch (e) {
-      diag("Fikk ikke kontakt med lagringen (" + ((e && e.code) || (e && e.message) || "ukjent feil") + "). Trykk for å lukke.");
+
+  function makeDb(fam) {
+    const strip = p => p.replace(/^data\/users\/[^/]+\//, "");
+    const isProfiles = p => p === "profiles";
+    async function put(path, data) {
+      cache.set(path, data); notify(path, fam);
+      const { error } = await sb.from("docs").upsert({ fam: fam.fid, path, data, updated_at: new Date().toISOString() });
+      if (error) { state.writeErr = error.message; throw error; }
     }
+    function doc(full) {
+      const path = strip(full);
+      return {
+        onSnapshot(cb, err) {
+          if (!docL.has(path)) docL.set(path, new Set());
+          docL.get(path).add(cb);
+          setTimeout(() => cb(snapDoc(path, fam)), 0);
+          return () => docL.get(path).delete(cb);
+        },
+        get: async () => snapDoc(path, fam),
+        // Enheten skriver aldri over profillisten (den kommer fra Claude)
+        set: data => isProfiles(path) ? Promise.resolve() : put(path, JSON.parse(JSON.stringify(data))),
+        delete: async () => { if (isProfiles(path)) return; cache.delete(path); notify(path, fam); await sb.from("docs").delete().eq("fam", fam.fid).eq("path", path); },
+        collection: name => coll(path + "/" + name)
+      };
+    }
+    function coll(cpath) {
+      return {
+        onSnapshot(cb) {
+          if (!collL.has(cpath)) collL.set(cpath, new Set());
+          collL.get(cpath).add(cb);
+          setTimeout(() => cb(snapColl(cpath)), 0);
+          return () => collL.get(cpath).delete(cb);
+        },
+        get: async () => snapColl(cpath),
+        doc: id => doc(cpath + "/" + id)
+      };
+    }
+    return { doc, collection: p => coll(strip(p)) };
+  }
+
+  async function loadAll(fam) {
+    const { data, error } = await sb.from("docs").select("path,data").eq("fam", fam.fid);
+    if (error) throw error;
+    cache.clear();
+    for (const r of data) cache.set(r.path, r.data);
+    loaded = true;
+    state.docs = data.length;
+    for (const p of docL.keys()) notify(p, fam);
+    for (const c of collL.keys()) (collL.get(c) || []).forEach(cb => { try { cb(snapColl(c)); } catch (e) {} });
+  }
+
+  function live(fam) {
+    sb.channel("docs-" + fam.fid)
+      .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "fam=eq." + fam.fid }, payload => {
+        const row = payload.new && payload.new.path ? payload.new : payload.old;
+        if (!row || !row.path) return;
+        if (payload.eventType === "DELETE") cache.delete(row.path); else cache.set(row.path, payload.new.data);
+        notify(row.path, fam);
+      })
+      .subscribe(st => { state.realtime = st; });
+    // Når appen kommer tilbake fra bakgrunnen: hent alt på nytt (realtime kan ha sovet)
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAll(fam).catch(() => {}); });
+  }
+
+  async function start2(fam) {
+    state.stage = "laster";
+    try { await loadAll(fam); state.stage = "klar"; }
+    catch (e) { diag("Fikk ikke hentet tekstene (" + ((e && (e.code || e.message)) || "ukjent") + "). Trykk for å lukke."); }
+    ready(fam);
+    live(fam);
   }
 
   async function start() {
-    if (!cfg || !window.firebase) { state.stage = "mangler firebase"; diag("Appen fikk ikke lastet lagringen. Sjekk nettet og åpne appen på nytt."); ready(null); return; }
-    firebase.initializeApp(cfg);
-    const auth = firebase.auth(), fs = firebase.firestore();
-    try { fs.settings({ ignoreUndefinedProperties: true }); } catch (e) {}
-    try { await fs.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
-    await new Promise(res => { const u = auth.onAuthStateChanged(() => { u(); res(); }); });
+    if (!cfg || !window.supabase) { state.stage = "mangler supabase"; diag("Appen fikk ikke lastet lagringen. Sjekk nettet og åpne appen på nytt."); ready(null); return; }
+    sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "lesehjelp-device" } });
     state.stage = "auth";
-    if (!auth.currentUser) await auth.signInAnonymously();
-    const uid = auth.currentUser.uid; state.uid = uid.slice(0, 6); state.anon = auth.currentUser.isAnonymous;
+    let { data: { session } } = await sb.auth.getSession();
+    if (!session) { const r = await sb.auth.signInAnonymously(); if (r.error) throw r.error; session = r.data.session; }
+    const uid = session.user.id; state.uid = uid.slice(0, 6);
     let fam = null; try { fam = JSON.parse(localStorage.getItem(FAM_KEY) || "null"); } catch (e) {}
-    state.stage = "familie"; state.lagretFamilie = !!(fam && fam.fid);
-    if (fam && fam.fid) {
-      // Sjekk at enheten fortsatt er koblet til (foreldre kan fjerne den)
-      try {
-        const f = await fs.doc("families/" + fam.fid).get();
-        const dev = f.exists && f.data().devices && f.data().devices[uid];
-        state.medlem = !!dev;
-        if (dev) { state.stage = "klar"; fam.kids = dev.kids || fam.kids; localStorage.setItem(FAM_KEY, JSON.stringify(fam)); ready(fam); setTimeout(() => selfTest(fs, fam), 1500); return; }
-        localStorage.removeItem(FAM_KEY);
-      } catch (e) {
-        state.famErr = (e && e.code) || String(e);
-        if (!navigator.onLine) { ready(fam); return; }
-        localStorage.removeItem(FAM_KEY);
-      }
-    }
-    if (document.body) pairScreen(auth, fs);
-    else document.addEventListener("DOMContentLoaded", () => pairScreen(auth, fs));
-  }
-
-  // Firestore med samme form som Claude sin db. Profillisten filtreres til barna denne enheten har lov til,
-  // og enheten skriver aldri over profillisten (den styres fra foreldresiden).
-  function wrapDb(fs, fam) {
-    const isProfiles = p => /^data\/users\/[^/]+\/profiles$/.test(p);
-    const filterSnap = snap => ({
-      exists: snap.exists, metadata: snap.metadata, id: snap.id,
-      // Profillisten styres fra foreldresiden: gjør den alltid "nyere" enn det enheten har lokalt
-      data: () => { const d = snap.data(); if (!d) return d; return { ...d, updated: (+d.updated || 0) + 1e12, list: (d.list || []).filter(p => (fam.kids || []).includes(p.id)) }; }
-    });
-    function docRef(path) {
-      const r = fs.doc(path);
-      if (!isProfiles(path)) return r;
-      return {
-        onSnapshot: (cb, err) => r.onSnapshot(s => cb(filterSnap(s)), err),
-        get: () => r.get().then(filterSnap),
-        set: () => Promise.resolve(), delete: () => Promise.resolve(),
-        collection: n => r.collection(n)
-      };
-    }
-    return { doc: docRef, collection: p => fs.collection(p) };
+    // Sjekk at enheten fortsatt er koblet til (foreldre kan fjerne den)
+    const { data: dev, error } = await sb.from("devices").select("fam,kids").eq("uid", uid).maybeSingle();
+    if (dev) { fam = { fid: dev.fam, kids: dev.kids }; localStorage.setItem(FAM_KEY, JSON.stringify(fam)); start2(fam); return; }
+    if (error && fam && !navigator.onLine) { start2(fam); return; }
+    localStorage.removeItem(FAM_KEY);
+    state.stage = "kode";
+    if (document.body) pairScreen(); else document.addEventListener("DOMContentLoaded", pairScreen);
   }
 
   const api = {
     use(name) {
-      if (name === "db") return readyP.then(f => f ? wrapDb(firebase.firestore(), f) : null);
+      if (name === "db") return readyP.then(f => f ? makeDb(f) : null);
       if (name === "user") return readyP.then(f => f ? { id: async () => f.fid } : null);
       return Promise.resolve(null);
     }
   };
   Object.defineProperty(window, "claude", { value: api });
-  start().catch(e => { console.error(e); try { diag("Appen fikk ikke startet lagringen (" + ((e && e.code) || (e && e.message) || "ukjent feil") + ")."); } catch (x) {} ready(null); });
+  start().catch(e => { console.error(e); diag("Appen fikk ikke startet lagringen (" + ((e && (e.code || e.message)) || "ukjent feil") + ")."); ready(null); });
 })();
