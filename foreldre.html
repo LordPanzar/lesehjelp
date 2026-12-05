@@ -191,7 +191,8 @@ $("file").onchange = async e => {
       }
       const pg=data.progress&&data.progress[p.prog];
       if (pg){ const ref=fs.doc(base()+"/"+p.prog); const cur=await ref.get();
-        if (!cur.exists || $("overProg").checked) await ref.set({...pg, updated:Date.now()}); }
+        if (!cur.exists || $("overProg").checked) await ref.set({...pg, updated:Date.now()});
+        else if (pg.cur && (!cur.data().cur || (+pg.cur.at||0) > (+cur.data().cur.at||0))) await ref.update({cur:pg.cur, updated:Date.now()}); }
       st.textContent=`Lagrer tekster… (${n})`;
     }
     st.className="status ok"; st.textContent=`Ferdig: ${list.length} profiler og ${n} tekster er lastet opp.`;

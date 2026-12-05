@@ -590,8 +590,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=1796472207"></script>
-<script src="bridge.js?v=1796472207"></script>
+<script src="firebase-config.js?v=1796472463"></script>
+<script src="bridge.js?v=1796472463"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -751,7 +751,25 @@ function buildSteps(){
   placeReadBtns();
 }
 let finished=false;
-function savePos(){ if (steps[cur]) store.set("pos",{key:textKey(), u:steps[cur][0], done:finished}); }
+function savePos(){ if (steps[cur]){ store.set("pos",{key:textKey(), u:steps[cur][0], done:finished}); syncPos(); } }
+// «Fortsett å lese» følger med mellom enhetene: hvilken tekst og hvor langt, lagret i fremdriften
+let posTimer=0;
+function syncPos(){
+  if (!currentId || !steps[cur]) return;
+  prog.cur={id:currentId, u:steps[cur][0], done:!!finished, at:Date.now()};
+  clearTimeout(posTimer); posTimer=setTimeout(()=>{ try{ saveProg(); }catch(e){} }, 2500);
+}
+function cleanCur(c){ return c && typeof c.id==="string" && c.id.length<80 ? {id:c.id, u:Math.max(0,+c.u||0), done:!!c.done, at:+c.at||0} : null; }
+// Ta i bruk posisjonen fra en annen enhet, men aldri midt i lesingen
+function applyRemoteCur(){
+  const c=prog && prog.cur; if (!c || !lib[c.id]) return;
+  if (!$("viewRead").classList.contains("hidden")) return;
+  const e=lib[c.id], key=e.text.length+":"+e.text.slice(0,40), p=store.get("pos",null);
+  if (c.id===currentId && p && p.key===key && p.u===c.u && !!p.done===c.done) return;
+  text=e.text; words=e.words.slice(); map=lex(); currentId=c.id; store.set("currentId",c.id); saveAll();
+  store.set("pos",{key, u:c.u, done:c.done});
+  renderReader(); renderLib(); if (!$("viewHome").classList.contains("hidden")) renderHome();
+}
 // Opplesingsknappen limes til første ord, så de alltid står på samme linje
 const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
 function addReadBtn(seg, idx, extra=""){
@@ -1840,8 +1858,8 @@ function subscribeProfile(){
       const d=snap.exists ? snap.data() : null, rup = d && +d.updated || 0;
       if (d && rup>(prog.updated||0)){
         prog={xp:Math.max(0,+d.xp||0), texts:Math.max(0,+d.texts||0), updated:rup, log:Array.isArray(d.log)?JSON.parse(JSON.stringify(d.log)).filter(x=>x&&typeof x.title==="string"):[],
-          train:cleanTrain(d.train), runs:cleanRuns(d.runs)};
-        store.set("prog",prog); renderLevel(); try{ markHeld(); }catch(e){}
+          train:cleanTrain(d.train), runs:cleanRuns(d.runs), cur:cleanCur(d.cur)};
+        store.set("prog",prog); renderLevel(); try{ markHeld(); }catch(e){} try{ applyRemoteCur(); }catch(e){}
       }
       if (!progDoc){ progDoc=pd; if (!snap.metadata.fromCache && (prog.updated||0)>rup && (prog.xp||prog.texts)) saveProg(); }
     }, ()=>{}));
@@ -1863,6 +1881,7 @@ function subscribeProfile(){
       if (e.words.length!==words.length){ words=e.words.slice(); map=lex(); saveAll(); markHard(); }
     }
     renderLib(); if (!$("viewHome").classList.contains("hidden")) renderHome();
+    try{ applyRemoteCur(); }catch(e){}
   }, err=>{ clearTimeout(timer); if (activePid===pidAtStart){ texts=null; syncNote="Fikk ikke hentet tekstene ("+((err&&err.code)||"ukjent feil")+")."; renderLib(); } }));
 }
 
@@ -2283,6 +2302,8 @@ async function exportAll(){
     texts = Object.assign({}, store.get("lib",{},p.id)||{}, texts||{}, p.id===activePid ? lib : {});
     if (p.id===activePid) pr = (pr && (+pr.updated||0)>(+prog.updated||0)) ? pr : prog;
     if (!pr) pr = store.get("prog", null, p.id);
+    if (pr && (!pr.cur || p.id===activePid)){ const cid = p.id===activePid ? currentId : store.get("currentId", null, p.id), ps = p.id===activePid ? (steps[cur] ? {u:steps[cur][0], done:finished} : null) : store.get("pos", null, p.id);
+      if (cid && ps) pr = Object.assign({}, pr, {cur:{id:cid, u:+ps.u||0, done:!!ps.done, at:Date.now()}}); }
     out.libs[p.lib]=JSON.parse(JSON.stringify(texts));
     if (pr) out.progress[p.prog]=JSON.parse(JSON.stringify(pr));
   }
