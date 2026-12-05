@@ -65,7 +65,7 @@
     el.textContent = msg;
   }
   window.__lhDiag = diag;
-  window.LESEHJELP_VERSION = "2026-12-05e";
+  window.LESEHJELP_VERSION = "2026-12-05f";
   // Vis skriptfeil på skjermen, så vi ser hva som stopper på eldre enheter
   window.addEventListener("error", e => {
     const where = e.filename ? e.filename.split("/").pop() + ":" + e.lineno + ":" + e.colno : "";
