@@ -65,6 +65,8 @@
     el.textContent = msg;
   }
   window.__lhDiag = diag;
+  const state = window.__lhState = { stage: "start" };
+  if (/[?&]debug/.test(location.search)) setInterval(() => diag("Feilsøking: " + JSON.stringify(state)), 1500);
   // Etter tilkobling: sjekk at enheten faktisk når tekstene, og vis en tydelig melding hvis ikke.
   async function selfTest(fs, fam) {
     try {
@@ -74,6 +76,7 @@
       const list = (p.data().list || []).filter(x => (fam.kids || []).includes(x.id));
       if (!list.length) { diag("Denne enheten har ingen barn valgt. Lag en ny kode på foreldresiden."); return; }
       const t = await fs.doc(base + "/" + list[0].lib).collection("texts").get({ source: "server" });
+      state.profiler = list.length; state.tekster = t.size;
       console.log("Lesehjelp: " + list.length + " profiler, " + t.size + " tekster");
     } catch (e) {
       diag("Fikk ikke kontakt med lagringen (" + ((e && e.code) || (e && e.message) || "ukjent feil") + "). Trykk for å lukke.");
@@ -81,23 +84,27 @@
   }
 
   async function start() {
-    if (!cfg || !window.firebase) { ready(null); return; }
+    if (!cfg || !window.firebase) { state.stage = "mangler firebase"; diag("Appen fikk ikke lastet lagringen. Sjekk nettet og åpne appen på nytt."); ready(null); return; }
     firebase.initializeApp(cfg);
     const auth = firebase.auth(), fs = firebase.firestore();
     try { fs.settings({ ignoreUndefinedProperties: true }); } catch (e) {}
     try { await fs.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
     await new Promise(res => { const u = auth.onAuthStateChanged(() => { u(); res(); }); });
+    state.stage = "auth";
     if (!auth.currentUser) await auth.signInAnonymously();
-    const uid = auth.currentUser.uid;
+    const uid = auth.currentUser.uid; state.uid = uid.slice(0, 6); state.anon = auth.currentUser.isAnonymous;
     let fam = null; try { fam = JSON.parse(localStorage.getItem(FAM_KEY) || "null"); } catch (e) {}
+    state.stage = "familie"; state.lagretFamilie = !!(fam && fam.fid);
     if (fam && fam.fid) {
       // Sjekk at enheten fortsatt er koblet til (foreldre kan fjerne den)
       try {
         const f = await fs.doc("families/" + fam.fid).get();
         const dev = f.exists && f.data().devices && f.data().devices[uid];
-        if (dev) { fam.kids = dev.kids || fam.kids; localStorage.setItem(FAM_KEY, JSON.stringify(fam)); ready(fam); setTimeout(() => selfTest(fs, fam), 1500); return; }
+        state.medlem = !!dev;
+        if (dev) { state.stage = "klar"; fam.kids = dev.kids || fam.kids; localStorage.setItem(FAM_KEY, JSON.stringify(fam)); ready(fam); setTimeout(() => selfTest(fs, fam), 1500); return; }
         localStorage.removeItem(FAM_KEY);
       } catch (e) {
+        state.famErr = (e && e.code) || String(e);
         if (!navigator.onLine) { ready(fam); return; }
         localStorage.removeItem(FAM_KEY);
       }
@@ -112,7 +119,8 @@
     const isProfiles = p => /^data\/users\/[^/]+\/profiles$/.test(p);
     const filterSnap = snap => ({
       exists: snap.exists, metadata: snap.metadata, id: snap.id,
-      data: () => { const d = snap.data(); if (!d) return d; return { ...d, list: (d.list || []).filter(p => (fam.kids || []).includes(p.id)) }; }
+      // Profillisten styres fra foreldresiden: gjør den alltid "nyere" enn det enheten har lokalt
+      data: () => { const d = snap.data(); if (!d) return d; return { ...d, updated: (+d.updated || 0) + 1e12, list: (d.list || []).filter(p => (fam.kids || []).includes(p.id)) }; }
     });
     function docRef(path) {
       const r = fs.doc(path);

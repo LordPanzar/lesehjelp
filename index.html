@@ -1681,7 +1681,7 @@ setFs(fs); renderReader();
 
 
 // ---------- Mine tekster (bibliotek) ----------
-let lib = store.get("lib", {}) || {};
+let syncNote=""; let lib = store.get("lib", {}) || {};
 let currentId = store.get("currentId", null);
 let texts = null, libEditing = false, editId = null, delArm = null, migrated = false;
 const openFolders = new Set();
@@ -1769,7 +1769,7 @@ function renderLib(){
     box.appendChild(sh);
     if (pendingForm){ pendingForm.style.margin="16px 0 0"; box.appendChild(pendingForm); }
   });
-  $("libSync").textContent = texts ? "Lagres på kontoen din og synkroniseres mellom enhetene." : "Lagres bare på denne enheten.";
+  $("libSync").textContent = syncNote || (texts ? "Lagres på kontoen din og synkroniseres mellom enhetene." : "Lagres bare på denne enheten.");
 }
 function editForm(e){
   const f=document.createElement("div"); f.className="ledit";
@@ -1841,14 +1841,15 @@ function subscribeProfile(){
       if (!progDoc){ progDoc=pd; if (!snap.metadata.fromCache && (prog.updated||0)>rup && (prog.xp||prog.texts)) saveProg(); }
     }, ()=>{}));
   }catch(e){}
-  const timer=setTimeout(()=>{ $("libSync").textContent="Får ikke kontakt med lagringen ennå. Viser tekster fra denne enheten."; },10000);
+  syncNote="";
+  const timer=setTimeout(()=>{ syncNote="Får ikke kontakt med lagringen ennå. Viser tekster fra denne enheten."; $("libSync").textContent=syncNote; },10000);
   unsubs.push(()=>clearTimeout(timer));
   unsubs.push(tc.onSnapshot(snap=>{
     if (activePid!==pidAtStart) return;
     const remote={};
     for (const d of snap.docs){ const e=clean(d.id, d.data()); if (e) remote[d.id]=e; }
     if (!snap.metadata.fromCache){
-      clearTimeout(timer);
+      clearTimeout(timer); syncNote="";
       if (!migrated){ migrated=true; for (const id of Object.keys(lib)) if (!remote[id]){ remote[id]=lib[id]; queueWrite(id); } }
     } else { for (const id of Object.keys(lib)) if (!remote[id]) remote[id]=lib[id]; }
     lib=remote; persistLocal();
@@ -1857,7 +1858,7 @@ function subscribeProfile(){
       if (e.words.length!==words.length){ words=e.words.slice(); map=lex(); saveAll(); markHard(); }
     }
     renderLib(); if (!$("viewHome").classList.contains("hidden")) renderHome();
-  }, err=>{ clearTimeout(timer); if (activePid===pidAtStart){ texts=null; renderLib(); } }));
+  }, err=>{ clearTimeout(timer); if (activePid===pidAtStart){ texts=null; syncNote="Fikk ikke hentet tekstene ("+((err&&err.code)||"ukjent feil")+")."; renderLib(); } }));
 }
 
 
