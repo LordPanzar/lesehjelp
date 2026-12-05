@@ -142,6 +142,16 @@
       return Promise.resolve(null);
     }
   };
+  // Diskret lenke til foreldresiden nederst på profilvalget (der barna sjelden er lenge)
+  function addParentLink() {
+    const v = document.getElementById("viewProfiles");
+    if (!v || document.getElementById("lhParent")) return;
+    const a = document.createElement("a");
+    a.id = "lhParent"; a.href = "foreldre.html"; a.textContent = "For foreldre";
+    a.style.cssText = "display:block;text-align:center;margin:28px auto 8px;color:#a7b0c0;opacity:.6;font-size:14px;text-decoration:none";
+    v.appendChild(a);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addParentLink); else addParentLink();
   Object.defineProperty(window, "claude", { value: api });
   start().catch(e => { console.error(e); try { diag("Appen fikk ikke startet lagringen (" + ((e && e.code) || (e && e.message) || "ukjent feil") + ")."); } catch (x) {} ready(null); });
 })();

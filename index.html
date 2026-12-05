@@ -700,7 +700,7 @@ function fillWords(el, str){
 const wc = str => (str.match(/\p{L}+/gu)||[]).length;
 // Deler et avsnitt i setninger uten å endre et eneste tegn. Lange setninger deles ved komma/tankestrek.
 function units(para){
-  const raw = para.split(/(?<=[.!?…]+[»"”')]*\s+)/u);
+  const raw = para.replace(/([.!?…]+[»"”')]*\s+)/gu,"$1\u0000").split("\u0000").filter(Boolean);
   const sents=[];
   for (const r of raw){
     if (sents.length && !/^\s*(?:[«"„(]?\s*\p{Lu}|[-–—])/u.test(r)) sents[sents.length-1]+=r; else sents.push(r);
@@ -708,7 +708,7 @@ function units(para){
   const out=[];
   for (const st of sents){
     if (wc(st)<=18){ out.push(st); continue; }
-    const pieces=st.split(/(?<=,\s+|\s[–—]\s+)/u);
+    const pieces=st.replace(/(,\s+|\s[–—]\s+)/gu,"$1\u0000").split("\u0000").filter(Boolean);
     let cur="";
     for (let i=0;i<pieces.length;i++){
       cur+=pieces[i];
@@ -898,7 +898,7 @@ function renderHome(){
   $("warmOn").setAttribute("aria-checked",String(warmOn())); $("warmOff").setAttribute("aria-checked",String(!warmOn()));
   applyBlack(); $("blackOn").setAttribute("aria-checked",String(blackOn())); $("blackOff").setAttribute("aria-checked",String(!blackOn()));
   $("phonOn").setAttribute("aria-checked",String(phonMode())); $("phonOff").setAttribute("aria-checked",String(!phonMode()));
-  const firstSent=(text.split(/(?<=[.!?…])\s+/u)[0]||"").trim(); const words_=firstSent.split(/\s+/);
+  const firstSent=(text.replace(/([.!?…])\s+/u,"$1\u0000").split("\u0000")[0]||"").trim(); const words_=firstSent.split(/\s+/);
   $("fsPreview").textContent = words_.length>12 ? words_.slice(0,12).join(" ")+" …" : firstSent;
   const title = currentId && lib[currentId] ? lib[currentId].title : "Eksempeltekst";
   $("hContT").textContent = finished ? "Les på nytt" : "Fortsett å lese";
