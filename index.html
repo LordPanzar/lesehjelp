@@ -359,6 +359,7 @@ h2{font-size:22px;margin:28px 0 10px}
 .book.add b{display:block;font-size:30px;line-height:1;color:var(--btn)}
 .book.editing{outline:3px solid var(--btn);outline-offset:3px}
 .shelf .ledit{grid-column:1/-1;margin:0}
+.appver{margin:18px 0 4px;text-align:center;font-size:13px;color:var(--soft);opacity:.6}
 .parentcard{opacity:.7}.lockav{background:color-mix(in srgb,var(--ink) 10%,transparent)!important;color:var(--soft);display:grid;place-items:center}.lockav svg{width:40%;height:40%}
 .pclose{position:absolute;top:-12px;right:-12px;width:28px;height:28px;border-radius:50%;border:0;background:color-mix(in srgb,var(--ink) 6%,var(--pop));color:var(--soft);display:grid;place-items:center;padding:0;cursor:pointer;z-index:2}
 .pclose::before{content:"";position:absolute;inset:-8px}
@@ -404,6 +405,7 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
       <div class="hrow"><span>Tekststørrelse</span><span class="sizes"><button class="size" id="smaller" aria-label="Mindre tekst">A−</button><span id="fsVal" class="fsval">24</span><button class="size" id="bigger" aria-label="Større tekst">A+</button></span></div>
       <p class="fspreview" id="fsPreview" aria-label="Forhåndsvisning av tekststørrelsen"></p>
       <div class="hrow exportrow"><span>Barnas app <small id="sbState"></small></span><button class="hbtn2" id="sbSyncBtn" type="button">Synk nå</button></div>
+      <p class="appver" id="appVer"></p>
     </div>
   </section>
   <section id="viewProfiles" class="hidden">
@@ -590,8 +592,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="supabase-config.js?v=1796490596"></script>
-<script src="bridge.js?v=1796490596"></script>
+<script src="supabase-config.js?v=1796490799"></script>
+<script src="bridge.js?v=1796490799"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -2387,6 +2389,9 @@ async function sbSync(manual){
   }finally{ sbBusy=false; if (sbAgain){ sbAgain=false; scheduleSync(1500); } }
 }
 $("sbSyncBtn").addEventListener("click",()=>sbSync(true));
+// Versjonsnummer nederst på hjem-skjermen, så man kan se om en oppdatering har kommet
+const APP_VERSION="05.12 18:13";
+$("appVer").textContent="Versjon "+APP_VERSION;
 if (!window.LESEHJELP_SUPABASE) setTimeout(()=>sbSync(false), 6000);
 function requireParent(onOk, title){
   if (!profiles.parentPin){
