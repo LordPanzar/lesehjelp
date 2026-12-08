@@ -398,6 +398,7 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
         <div class="seg2" role="radiogroup" aria-label="Vis om gangen">
           <button role="radio" id="stepS" aria-checked="true">Én setning</button><button role="radio" id="stepP" aria-checked="false">Ett avsnitt</button>
         </div></div>
+      <div class="hrow"><span>Engelsk stemme</span><div class="seg2" role="radiogroup" aria-label="Engelsk stemme"><button role="radio" id="enUS" aria-checked="true">Amerikansk</button><button role="radio" id="enGB" aria-checked="false">Britisk</button><button class="hbtn2" id="enTry" type="button" aria-label="Prøv engelsk stemme">Prøv</button></div></div>
       <div class="hrow"><span>Bakgrunn</span><div class="seg2" role="radiogroup" aria-label="Bakgrunn"><button role="radio" id="thDark" aria-checked="true">Mørk</button><button role="radio" id="thBlack" aria-checked="false">Svart</button><button role="radio" id="thLight" aria-checked="false">Lys</button></div></div>
       <div class="hrow"><span>Oppvarming før teksten</span><div class="seg2" role="radiogroup" aria-label="Oppvarming"><button role="radio" id="warmOn" aria-checked="true">På</button><button role="radio" id="warmOff" aria-checked="false">Av</button></div></div>
       <div class="hrow"><span>Lyd for lyd <small class="sub">for nybegynnere</small></span><div class="seg2" role="radiogroup" aria-label="Lyd for lyd"><button role="radio" id="phonOn" aria-checked="false">På</button><button role="radio" id="phonOff" aria-checked="true">Av</button></div></div>
@@ -592,8 +593,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="supabase-config.js?v=1796747242"></script>
-<script src="bridge.js?v=1796747242"></script>
+<script src="supabase-config.js?v=1796747535"></script>
+<script src="bridge.js?v=1796747535"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -625,7 +626,7 @@ const SAMPLE_WORDS = [
 
 const $ = id => document.getElementById(id);
 // Data som hører til hver profil får eget prefiks. Første profil ("main") bruker de gamle nøklene, så ingenting går tapt.
-const PER=new Set(["text","words","stars","fs","unit","pos","prog","lastView","lib","currentId","run","warmup","phon","rate","black","theme","posAt"]);
+const PER=new Set(["text","words","stars","fs","unit","pos","prog","lastView","lib","currentId","run","warmup","phon","rate","black","theme","posAt","enAccent"]);
 let activePid = (()=>{ try{ return JSON.parse(localStorage.getItem("lesehjelp.activeProfile"))||"main"; }catch(e){ return "main"; } })();
 const skey=(k,pid=activePid)=>"lesehjelp."+(PER.has(k)&&pid!=="main" ? "p."+pid+"."+k : k);
 const store = {
@@ -933,6 +934,7 @@ function renderHome(){
   $("hTexts").textContent=prog.texts|0; const due=trainDue().length; $("hStars").textContent=due; $("hTrainSub").textContent = due===1?"ord i dag":"ord i dag";
   $("rateSl").value=rateMul(); $("rateVal").textContent=fmtRate(rateMul());
   $("warmOn").setAttribute("aria-checked",String(warmOn())); $("warmOff").setAttribute("aria-checked",String(!warmOn()));
+  try{ renderEnAccent(); }catch(e){}
   applyBlack(); { const t=themeNow(); $("thDark").setAttribute("aria-checked",String(t==="dark")); $("thBlack").setAttribute("aria-checked",String(t==="black")); $("thLight").setAttribute("aria-checked",String(t==="light")); }
   $("phonOn").setAttribute("aria-checked",String(phonMode())); $("phonOff").setAttribute("aria-checked",String(!phonMode()));
   const firstSent=(text.replace(/([.!?…])\s+/u,"$1\u0000").split("\u0000")[0]||"").trim(); const words_=firstSent.split(/\s+/);
@@ -1309,7 +1311,8 @@ function pickVoice(lang){
   if (voicePref==="claude") return null;
   if (lang==="en"){
     // Engelsk: foretrekk britisk, så amerikansk, lokale og «forbedrede» stemmer først
-    const rank = v => (v.localService?0:1.5) + (/enhanced|premium|forbedret|neural|natural/i.test(v.name)?0:1) + (/^en[-_]GB/i.test(v.lang)?0:/^en[-_]US/i.test(v.lang)?.3:.6);
+    const want = store.get("enAccent","US")==="GB" ? /^en[-_]GB/i : /^en[-_]US/i;
+    const rank = v => (want.test(v.lang)?0:1.2) + (v.localService?0:1.5) + (/enhanced|premium|forbedret|neural|natural/i.test(v.name)?0:1);
     return voiceList.filter(v=>/^en([-_]|$)/i.test(v.lang||"")).sort((a,b)=>rank(a)-rank(b))[0]||null;
   }
   const list=noVoices();
@@ -1329,6 +1332,8 @@ function textLang(t){
 let langCacheKey="", langCacheVal="no";
 function curLang(){ const t=typeof text==="string"?text:""; const k=t.length+":"+t.slice(0,80); if (k!==langCacheKey){ langCacheKey=k; langCacheVal=textLang(t.slice(0,4000)); } return langCacheVal; }
 // Korte biter (ett ord) følger tekstens språk; hele setninger avgjør selv (forklaringer er ofte på norsk)
+const enLangCode = () => store.get("enAccent","US")==="GB" ? "en-GB" : "en-US";
+function renderEnAccent(){ const g=store.get("enAccent","US")==="GB"; $("enUS").setAttribute("aria-checked",String(!g)); $("enGB").setAttribute("aria-checked",String(g)); }
 const langOf = x => String(x).trim().split(/\s+/).length>=4 ? textLang(x) : curLang();
 const hasSS = (()=>{ try{ return "speechSynthesis" in window && typeof SpeechSynthesisUtterance==="function"; }catch(e){ return false; } })();
 // Stemmene lastes etter at siden er åpnet. Vent litt på dem før vi velger, så vi ikke faller over på feil stemme.
@@ -1356,7 +1361,7 @@ async function say(t, rate=.8){
       for (const x of list){
         const lg=langOf(x), v=pickVoice(lg);
         const u=new SpeechSynthesisUtterance(x); u.rate=rate;
-        if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang= lg==="en" ? "en-GB" : "nb-NO";
+        if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang= lg==="en" ? enLangCode() : "nb-NO";
         speechSynthesis.speak(u);
       }
       return;
@@ -1438,7 +1443,7 @@ async function sayTracked(txt, marks, rate=.85){
     try{
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       const u=new SpeechSynthesisUtterance(txt); u.rate=rate;
-      if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang= lg==="en" ? "en-GB" : "nb-NO";
+      if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang= lg==="en" ? enLangCode() : "nb-NO";
       let gotBoundary=false, fallback=null;
       u.onstart=()=>{ if (token!==hlToken) return; if (marks[0]) hlSet(marks[0].el); fallback=setTimeout(()=>{ if (!gotBoundary && token===hlToken){ hlEstimate(marks.slice(1), rate, token, 0); } }, 700); hlTimers.push(fallback); };
       u.onboundary=e=>{
@@ -1661,6 +1666,10 @@ $("rateTry").addEventListener("click",()=>say("Elias og storebroren hans skulle 
 $("warmOff").addEventListener("click",()=>{ store.set("warmup",false); renderHome(); });
 $("phonOn").addEventListener("click",()=>{ store.set("phon",true); renderHome(); });
 $("phonOff").addEventListener("click",()=>{ store.set("phon",false); renderHome(); });
+$("enUS").addEventListener("click",()=>{ store.set("enAccent","US"); renderEnAccent(); });
+$("enGB").addEventListener("click",()=>{ store.set("enAccent","GB"); renderEnAccent(); });
+$("enTry").addEventListener("click",()=>{ const v=pickVoice("en"); if (hasSS && !v) toast("Fant ingen engelsk stemme på denne enheten"); speakEn("Hello! This is how English texts will sound."); });
+function speakEn(t){ try{ speechSynthesis.cancel(); const v=pickVoice("en"); const u=new SpeechSynthesisUtterance(t); u.rate=.9*rateMul(); if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang=enLangCode(); speechSynthesis.speak(u); }catch(e){} }
 $("thDark").addEventListener("click",()=>{ store.set("theme","dark"); renderHome(); });
 $("thBlack").addEventListener("click",()=>{ store.set("theme","black"); renderHome(); });
 $("thLight").addEventListener("click",()=>{ store.set("theme","light"); renderHome(); });
@@ -2411,7 +2420,7 @@ async function sbSync(manual){
 }
 $("sbSyncBtn").addEventListener("click",()=>sbSync(true));
 // Versjonsnummer nederst på hjem-skjermen, så man kan se om en oppdatering har kommet
-const APP_VERSION="08.12 17:27";
+const APP_VERSION="08.12 17:32";
 $("appVer").textContent="Versjon "+APP_VERSION;
 if (!window.LESEHJELP_SUPABASE) setTimeout(()=>sbSync(false), 6000);
 function requireParent(onOk, title){
