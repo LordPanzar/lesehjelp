@@ -592,8 +592,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="supabase-config.js?v=1796491061"></script>
-<script src="bridge.js?v=1796491061"></script>
+<script src="supabase-config.js?v=1796747242"></script>
+<script src="bridge.js?v=1796747242"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -1267,7 +1267,7 @@ $("sStar").addEventListener("click",()=>{
 });
 $("closeSheet").addEventListener("click",closeSheet);
 $("sheetBg").addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); closeSheet(); });
-$("sMeanSay").addEventListener("click",()=>{ const i=current&&current.info; if (i&&i.meaning) say(current.orig+". "+String(i.meaning), .9); });
+$("sMeanSay").addEventListener("click",()=>{ const i=current&&current.info; if (i&&i.meaning) say([current.orig, String(i.meaning)], .9); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closePop(); closeSheet(); } });
 
 $("reader").addEventListener("click",e=>{
@@ -1305,12 +1305,31 @@ function noVoices(){
   const rank = v => (v.localService?0:1.5) + (/enhanced|premium|forbedret|neural|natural/i.test(v.name)?0:1) + (/^nb/i.test(v.lang)?0:.5);
   return voiceList.filter(isNo).sort((a,b)=>rank(a)-rank(b));
 }
-function pickVoice(){
+function pickVoice(lang){
   if (voicePref==="claude") return null;
+  if (lang==="en"){
+    // Engelsk: foretrekk britisk, så amerikansk, lokale og «forbedrede» stemmer først
+    const rank = v => (v.localService?0:1.5) + (/enhanced|premium|forbedret|neural|natural/i.test(v.name)?0:1) + (/^en[-_]GB/i.test(v.lang)?0:/^en[-_]US/i.test(v.lang)?.3:.6);
+    return voiceList.filter(v=>/^en([-_]|$)/i.test(v.lang||"")).sort((a,b)=>rank(a)-rank(b))[0]||null;
+  }
   const list=noVoices();
   if (voicePref!=="auto"){ const v=list.find(v=>v.name===voicePref); if (v) return v; }
   return list[0]||null;
 }
+// ---------- Språk: norsk eller engelsk, gjettet ut fra selve teksten ----------
+const NO_W=new Set("og i er det jeg du han hun ikke på som til med en et var har av for de at så men kan vi skal vil seg den om fra meg deg hva når hvor hvis også bare etter over under mot nå".split(" "));
+const EN_W=new Set("the and is are was were you he she it of to in that with for this have has not on as at be by they we his her but what when where if also just after over under from will would can could there their them your my".split(" "));
+function textLang(t){
+  const s=String(t||"").toLowerCase();
+  if (/[æøå]/.test(s)) return "no";
+  let no=0, en=0;
+  for (const w of s.match(/[a-z']+/g)||[]){ if (NO_W.has(w)) no++; if (EN_W.has(w)) en++; }
+  return en>no*1.2 && en>=2 ? "en" : "no";
+}
+let langCacheKey="", langCacheVal="no";
+function curLang(){ const t=typeof text==="string"?text:""; const k=t.length+":"+t.slice(0,80); if (k!==langCacheKey){ langCacheKey=k; langCacheVal=textLang(t.slice(0,4000)); } return langCacheVal; }
+// Korte biter (ett ord) følger tekstens språk; hele setninger avgjør selv (forklaringer er ofte på norsk)
+const langOf = x => String(x).trim().split(/\s+/).length>=4 ? textLang(x) : curLang();
 const hasSS = (()=>{ try{ return "speechSynthesis" in window && typeof SpeechSynthesisUtterance==="function"; }catch(e){ return false; } })();
 // Stemmene lastes etter at siden er åpnet. Vent litt på dem før vi velger, så vi ikke faller over på feil stemme.
 function waitVoices(ms=1500){
@@ -1332,19 +1351,19 @@ async function say(t, rate=.8){
   if (voicePref!=="claude" && hasSS){
     if (!voicesWaited){ await voicesReady; voicesWaited=true; }
     else if (!voiceList.length) loadVoices();
-    const v=pickVoice();
     try{
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       for (const x of list){
+        const lg=langOf(x), v=pickVoice(lg);
         const u=new SpeechSynthesisUtterance(x); u.rate=rate;
-        if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang="nb-NO";
+        if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang= lg==="en" ? "en-GB" : "nb-NO";
         speechSynthesis.speak(u);
       }
       return;
     }catch(e){}
   }
   if (tts){
-    for (const language of ["nb","no"]){
+    for (const language of (langOf(list[0])==="en" ? ["en"] : ["nb","no"])){
       try{ await tts.speak(list.map(text=>({text,language,rate:Math.min(1.5,Math.max(.7,rate+.05))}))); return; }
       catch(e){ if (e && ["busy","rate_limited","viewer_stopped","not_granted"].includes(e.code)) return; }
     }
@@ -1415,11 +1434,11 @@ async function sayTracked(txt, marks, rate=.85){
   curRead={txt, marks, base, idx:0}; readPaused=false; updateCtl();
   if (voicePref!=="claude" && hasSS){
     if (!voicesWaited){ await voicesReady; voicesWaited=true; }
-    const v=pickVoice();
+    const lg=curLang(), v=pickVoice(lg);
     try{
       if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
       const u=new SpeechSynthesisUtterance(txt); u.rate=rate;
-      if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang="nb-NO";
+      if (v){ u.voice=v; u.lang=v.lang.replace("_","-"); } else u.lang= lg==="en" ? "en-GB" : "nb-NO";
       let gotBoundary=false, fallback=null;
       u.onstart=()=>{ if (token!==hlToken) return; if (marks[0]) hlSet(marks[0].el); fallback=setTimeout(()=>{ if (!gotBoundary && token===hlToken){ hlEstimate(marks.slice(1), rate, token, 0); } }, 700); hlTimers.push(fallback); };
       u.onboundary=e=>{
@@ -1435,7 +1454,7 @@ async function sayTracked(txt, marks, rate=.85){
   }
   if (tts){
     hlEstimate(marks, rate, token, 150);
-    for (const language of ["nb","no"]){
+    for (const language of (curLang()==="en" ? ["en"] : ["nb","no"])){
       try{ await tts.speak(txt,{language,rate:Math.min(1.5,Math.max(.7,rate+.05))}); if (token===hlToken) hlStop(); return; }
       catch(e){ if (e && ["busy","rate_limited","viewer_stopped","not_granted"].includes(e.code)){ if (token===hlToken) hlStop(); return; } }
     }
@@ -2392,7 +2411,7 @@ async function sbSync(manual){
 }
 $("sbSyncBtn").addEventListener("click",()=>sbSync(true));
 // Versjonsnummer nederst på hjem-skjermen, så man kan se om en oppdatering har kommet
-const APP_VERSION="05.12 18:17";
+const APP_VERSION="08.12 17:27";
 $("appVer").textContent="Versjon "+APP_VERSION;
 if (!window.LESEHJELP_SUPABASE) setTimeout(()=>sbSync(false), 6000);
 function requireParent(onOk, title){
