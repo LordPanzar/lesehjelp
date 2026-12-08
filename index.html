@@ -229,7 +229,7 @@ h2{font-size:22px;margin:28px 0 10px}
 .cprog i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#5cc97b,#ffd84d)}
 .hbtns{display:flex;gap:8px;width:100%;margin-top:10px}.hbtns button{flex:1;min-height:48px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--soft);font-size:15px;cursor:pointer}
 .cont:focus-visible,.hbtns button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
-.badge.pop{animation:bump .5s cubic-bezier(.2,1.8,.4,1)}
+.badge.lvbump{animation:bump .5s cubic-bezier(.2,1.8,.4,1)}
 .hlink{margin-top:14px;border:0;background:none;color:var(--soft);font-size:15px;text-decoration:underline;min-height:44px;cursor:pointer}
 .hset{width:100%;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;color:var(--soft);flex-wrap:wrap}
@@ -593,8 +593,8 @@ select{min-height:48px;font:inherit;font-size:16px;padding:0 12px;border-radius:
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="supabase-config.js?v=1796747535"></script>
-<script src="bridge.js?v=1796747535"></script>
+<script src="supabase-config.js?v=1796767902"></script>
+<script src="bridge.js?v=1796767902"></script>
 <script>
 (function(){
 const SAMPLE_TEXT = `Elias og storebroren hans skulle på oppdagelsesferd i den gamle låven bak bestemorens hus. Døren knirket uhyggelig da de åpnet den. Inne var det mørkt, og det luktet høy og støv.
@@ -1040,7 +1040,7 @@ function celebrate(x){
     setTimeout(()=>{ box.classList.add("hidden"); const c=$("confetti"); c.getContext("2d").clearRect(0,0,c.width,c.height); },400);
     clearTimeout(partyEnd); };
   $("againBtn").onclick=e=>{ e.stopPropagation(); close(); restart(); maybeWarm(); };
-  $("doneBtn").onclick=e=>{ e.stopPropagation(); close(); show("viewHome"); if (B.lvl>A.lvl){ const bd=$("badge"); bd.classList.remove("pop"); void bd.offsetWidth; bd.classList.add("pop"); } };
+  $("doneBtn").onclick=e=>{ e.stopPropagation(); close(); show("viewHome"); if (B.lvl>A.lvl){ const bd=$("badge"); bd.classList.remove("lvbump"); void bd.offsetWidth; bd.classList.add("lvbump"); setTimeout(()=>bd.classList.remove("lvbump"),700); } };
   clearTimeout(partyEnd);
 }
 function go(d){
@@ -2420,7 +2420,7 @@ async function sbSync(manual){
 }
 $("sbSyncBtn").addEventListener("click",()=>sbSync(true));
 // Versjonsnummer nederst på hjem-skjermen, så man kan se om en oppdatering har kommet
-const APP_VERSION="08.12 17:32";
+const APP_VERSION="08.12 23:11";
 $("appVer").textContent="Versjon "+APP_VERSION;
 if (!window.LESEHJELP_SUPABASE) setTimeout(()=>sbSync(false), 6000);
 function requireParent(onOk, title){
